@@ -14,5 +14,17 @@ var HELDOUT_DUMPS = [
       { title: "finish ai lab", dueDay: 5, estimate: null },
       { title: "edit classes", dueDay: 0, estimate: null },
       { title: "do concept map", dueDay: 0, estimate: null }
+    ] },
+  // Held-out dump #2, written by Alexa AFTER parser v2 was committed (issue #8).
+  // Key from her answers: the HOD line = two sessions (2h today, 2h tomorrow);
+  // email due today; physics test Friday 12/4. An accidentally pasted copy of the
+  // agent's example was left out at her request.
+  { name: "alexa_heldout_2",
+    text: "study for hod test like 2 hrs today and tmro. send email to micro teacher today. study for phys test at some point test on fri",
+    key: [
+      { title: "study for hod test", dueDay: 0, estimate: 120 },
+      { title: "study for hod test", dueDay: 1, estimate: 120 },
+      { title: "send email to micro teacher", dueDay: 0, estimate: null },
+      { title: "study for phys test", dueDay: 5, estimate: null }
     ] }
 ];
