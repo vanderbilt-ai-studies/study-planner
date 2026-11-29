@@ -12,6 +12,7 @@ A study planner that tells a student **when** to do each assignment, not just wh
 | 2 | **Planning-fallacy buffer ×1.25, 4 h/day max, rule-based brain dump (no AI API)** | Chose these over ×1.5 / 6 h / sending text to an AI service. The AI option would send personal schedule text to an outside service | [Decision log #1](../../issues/1), SPEC assumptions A1, A3 |
 | 3 | **v1 passed every test, but I rejected it** | Reading the real plan showed 4 h of 5 subjects on day 1 and ~1 h/day at the end. I added a balance criterion (C12), *admitting it came after seeing results*, and kept the v1 evidence | [#6](../../issues/6), SPEC revision log, commit `e32c217` |
 | 4 | **Stopped the fix loop with C12 still failing** instead of lowering the standard | 27% → 68% → 77% balanced; 4 of the remaining failures are forced by deadlines | [#6 comment](../../issues/6) |
+| 6 | **Didn't trust a 100% score, so I tested with my own brain dump** | Wrote my own messy dump and answer key; key committed before running. Result: 33%, so the stretch goal is recorded as not achieved | [#5](../../issues/5), [result](results/2026-11-29_120512_heldout-braindump.md) |
 | 5 | **Browser test overruled passing unit tests** | Found 2 bugs (no break after a done block; plan reshuffled on reload) that break the "specific time" idea. Fixed and re-checked | [#7](../../issues/7), [browser result](results/2026-11-29_browser-check-issue7.md) |
 
 ## The ambition
@@ -71,7 +72,8 @@ Full criteria, standards and the seven evaluation questions are in [SPEC.md §5]
 | C6 Focus-sized blocks (25–60 min) | 100% | 54/54 | 0/54 | ✅ |
 | C7 Starts early (median position of first block) | < 0.5 and < baseline | 0.290 | 0.942 | ✅ |
 | C8 Streak and progress correct | 100% | 13/13 | — | ✅ |
-| C9 Brain dump fields correct | ≥ 80% | 51/51 | — | ✅ *but see limits* |
+| C9 Brain dump fields correct (dumps the agent wrote) | ≥ 80% | 51/51 | — | ✅ *not trustworthy, see next row* |
+| C9 held-out: **my own** brain dump | ≥ 80% | **4/12 (33%)** ([result](results/2026-11-29_120512_heldout-braindump.md)) | — | ❌ |
 | C10 Scheduler speed | < 200 ms | ~0.1 ms | — | ✅ (person part not done) |
 | C11 Actually motivating | person test | not measured | — | ⏳ open |
 | **C12 Even daily load** *(added after v1)* | ≥ 90% of feasible weeks | **77.3%** | 1.9% | ❌ |
@@ -84,7 +86,7 @@ Full criteria, standards and the seven evaluation questions are in [SPEC.md §5]
 
 **What fails or remains uncertain:**
 - **C12 fails** (77% vs 90%). Four of the failing weeks can't pass because of their deadlines, so my standard may be too strict for very front-loaded weeks. I didn't lower it ([#6](../../issues/6)).
-- **C9's 100% is not trustworthy yet.** The same agent wrote the parser *and* drafted the answer keys, so it may be tuned to them. It needs a held-out brain dump that I write myself ([#5](../../issues/5), still open).
+- **The brain dump doesn't work reliably on real input.** It scored 100% on dumps the agent wrote, but only **33%** on a brain dump I wrote myself, with my answer key committed before the run. It misses numbered lists, two tasks on one line, typos like "todya", short forms like "tn", and "end of week." The page makes you review every draft, so it fails safely, but this stretch goal is **not achieved** ([#5](../../issues/5)). Lesson: a test written by the same agent that writes the code can't show the code works.
 - **No evidence yet that it motivates anyone (C11),** or that it's faster than paper (C10, person part). That needs real use over several days.
 - The ×1.25 buffer and 4 h cap are **assumptions**, not measured.
 
