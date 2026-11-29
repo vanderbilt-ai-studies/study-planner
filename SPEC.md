@@ -99,8 +99,8 @@ Criteria and standards are committed **before** any results exist.
 **Core:** sections 2.1, 2.3, 2.4, 2.5, 2.6 (add tasks → schedule blocks → check off → progress and streak).
 
 **Stretch (kept visible, reported honestly):**
-- S1. Rule-based brain dump parser (2.2). Started today.
-- S2. AI brain dump parsing with a language model. *Conflicts with boundary "no outside services"*; would need an API key and a data notice. Not attempted unless boundary is revised.
+- S1. Rule-based brain dump parser (2.2). **Status: not achieved.** It passes on agent-written dumps (51/51) but failed both of Alexa's held-out dumps: 33% before the fix and 25% after (#5, #8). Each real dump showed new patterns. Drafts must still be reviewed before they become tasks, so failures are safe.
+- S2. AI brain dump parsing with a language model. *Conflicts with boundary "no outside services"*; would need an API key and a data notice. Not attempted. **Open trade-off (from #8):** this is the likely fix for S1, but it costs privacy. Revising the boundary is Alexa's decision.
 - S3. Learn from actual time: compare estimate vs actual and adjust the buffer.
 - S4. Google Calendar import/export.
 
@@ -110,3 +110,4 @@ Criteria and standards are committed **before** any results exist.
 | 2026-11-29 | First version | Proposal README |
 | 2026-11-29 | C6 clarified: a task whose whole padded time is under 25 min gets one block of exactly that length. Brain dump cases moved to `tests/braindumps.js`. The "10-min break" rule is reported as info (no standard). Made **before** any results. | Writing graders, issue #2 |
 | 2026-11-29 | **Added C12 Even load.** v1 passed every criterion, but its realistic plan put ~4 h of 5 subjects on day 1 and ~1 h/day at the end. The criteria were missing balance. Added **after** seeing v1 results (Alexa's decision); v1 result kept and scored against C12 before any fix. | Issue #6, `results/*_scheduler-v1.md` |
+| 2026-11-29 | C9 gets **held-out** checks: brain dumps written by Alexa, keys committed before running, scored separately; a dump seen during a fix is labeled "seen". S1 marked not achieved; S2 trade-off recorded. 80% standard unchanged. | Issues #5, #8; `results/*_heldout-braindump.md`, `results/*_heldout2-after-parser-v2.md` |

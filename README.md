@@ -73,7 +73,8 @@ Full criteria, standards and the seven evaluation questions are in [SPEC.md §5]
 | C7 Starts early (median position of first block) | < 0.5 and < baseline | 0.290 | 0.942 | ✅ |
 | C8 Streak and progress correct | 100% | 13/13 | — | ✅ |
 | C9 Brain dump fields correct (dumps the agent wrote) | ≥ 80% | 51/51 | — | ✅ *not trustworthy, see next row* |
-| C9 held-out: **my own** brain dump | ≥ 80% | **4/12 (33%)** ([result](results/2026-11-29_120512_heldout-braindump.md)) | — | ❌ |
+| C9 held-out #1: **my own** brain dump (parser v1) | ≥ 80% | **4/12 (33%)** ([result](results/2026-11-29_120512_heldout-braindump.md)) | — | ❌ |
+| C9 held-out #2: a **new** dump of mine, after the fix (parser v2) | ≥ 80% | **3/12 (25%)** ([result](results/2026-11-29_123027_heldout2-after-parser-v2.md)) | — | ❌ |
 | C10 Scheduler speed | < 200 ms | ~0.1 ms | — | ✅ (person part not done) |
 | C11 Actually motivating | person test | not measured | — | ⏳ open |
 | **C12 Even daily load** *(added after v1)* | ≥ 90% of feasible weeks | **77.3%** | 1.9% | ❌ |
@@ -86,7 +87,7 @@ Full criteria, standards and the seven evaluation questions are in [SPEC.md §5]
 
 **What fails or remains uncertain:**
 - **C12 fails** (77% vs 90%). Four of the failing weeks can't pass because of their deadlines, so my standard may be too strict for very front-loaded weeks. I didn't lower it ([#6](../../issues/6)).
-- **The brain dump doesn't work reliably on real input.** It scored 100% on dumps the agent wrote, but only **33%** on a brain dump I wrote myself, with my answer key committed before the run. It misses numbered lists, two tasks on one line, typos like "todya", short forms like "tn", and "end of week." The page makes you review every draft, so it fails safely, but this stretch goal is **not achieved** ([#5](../../issues/5)). Lesson: a test written by the same agent that writes the code can't show the code works.
+- **The brain dump doesn't work reliably on real input.** It scored 100% on dumps the agent wrote, but only **33%** on a brain dump I wrote myself, with my answer key committed before the run. It misses numbered lists, two tasks on one line, typos like "todya", short forms like "tn", and "end of week." I fixed those general problems with no regressions ([#8](../../issues/8)), then wrote a **new** dump. It scored **25%**, because it brought new patterns: sentences separated by periods, "tmro", and one task spread over two days. The page makes you review every draft, so it fails safely, but this stretch goal is **not achieved**. Two lessons: a test written by the same agent that writes the code can't show the code works, and a rule-based parser patched after each failure only catches up with the last example. An AI model would likely parse better but would send what students type to an outside service. That privacy trade-off is recorded in SPEC (S2).
 - **No evidence yet that it motivates anyone (C11),** or that it's faster than paper (C10, person part). That needs real use over several days.
 - The ×1.25 buffer and 4 h cap are **assumptions**, not measured.
 
@@ -94,6 +95,7 @@ Full criteria, standards and the seven evaluation questions are in [SPEC.md §5]
 1. **v1** ([result](results/2026-11-29_115323_scheduler-v1.md)): passed all tests, but the plan was front-loaded → added C12 → v1 scored 27% ([result](results/2026-11-29_115543_v1-before-fix-C12.md)).
 2. **v2** (least-loaded day): 68% ([result](results/2026-11-29_115553_v2-after-fix.md)). **v3** (leveling pass): 77%, no regressions ([result](results/2026-11-29_115634_v3-after-fix.md)). Stopped with an honest FAIL ([#6](../../issues/6)).
 3. **Browser test** found 2 page bugs → fixed → retested before and after, plus a regression run ([#7](../../issues/7)).
+4. **Brain dump:** held-out test of mine 33% → diagnosed 5 general causes → parser v2 (no regressions) → **new** held-out test of mine 25% → stopped per the stopping rule; stretch goal recorded as not achieved ([#5](../../issues/5), [#8](../../issues/8)).
 
 ## Limits and what's unfinished
 - Stretch goals not done: AI brain-dump parsing (S2, deliberately not attempted, see boundary), learning from actual time spent (S3), Google Calendar sync (S4).
