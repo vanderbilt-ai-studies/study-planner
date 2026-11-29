@@ -1,0 +1,109 @@
+# SPEC: Study Planner
+
+This is the working document the project runs on. Every revision is listed in the **Revision log** at the bottom with the issue or result that caused it.
+
+## 1. User and need
+
+**User:** A college student with 4–6 courses plus other commitments (clubs, job, practice). They usually know *what* is due but not *when* they will do it.
+
+**Specific need:** Turn a list of assignments (with due dates) into a realistic plan of work blocks that fit the student's free time and finish before each deadline. Then make it rewarding to actually follow the plan.
+
+**What success makes possible:** The student stops discovering the night before that an assignment needs 5 hours. Work is spread across days, and checking off blocks gives visible progress that keeps them going.
+
+**Why this design (behavioral science, my expertise):**
+| Idea | Design consequence |
+|---|---|
+| Planning fallacy: people underestimate task time | Estimates are padded by a visible buffer (default ×1.25) and the user sees it |
+| Present bias: future deadlines feel less urgent | Big tasks are split into blocks that start *now*, not near the deadline |
+| Implementation intentions: specific when/where plans raise follow-through | Every block has an exact day and time |
+| Small wins / progress feedback | Check-off, progress bar per task, daily streak |
+
+## 2. Intended behavior
+
+1. **Add tasks**: title, course (optional), due date and time, estimated time (minutes or hours).
+2. **Brain dump**: a free-text box. Each line becomes a draft task. The parser picks up a due day ("thurs", "Friday", "12/3", "tomorrow") and an estimate ("2h", "45m", "90 min") when present. The user reviews and edits drafts before adding them.
+3. **Set availability**: daily work window (default 9:00–22:00), busy events (class, work, practice) with start and end times, maximum study minutes per day (default 240).
+4. **Schedule**: the scheduler creates work blocks:
+   - padded estimate = estimate × buffer (default 1.25), rounded up to 5 minutes;
+   - blocks are 25–60 minutes (a final leftover block may be 15–24 minutes), with a 10-minute break between blocks;
+   - earliest deadline first;
+   - work for big tasks is spread across available days instead of crammed at the end;
+   - no block overlaps a busy event or another block, and every block ends before its task's due time and inside the work window;
+   - if a task cannot fit, it is **flagged as at risk with the number of minutes that did not fit**. It is never silently dropped.
+5. **Do the work**: a "Today" view shows today's blocks. Checking off a block updates that task's progress bar. Completing all blocks completes the task.
+6. **Streak**: the number of consecutive days (ending today, or yesterday if nothing is done yet today) on which at least one block was checked off.
+
+## 3. Inputs, sources, assumptions, environment
+
+- **Inputs:** typed by the user. Nothing is imported automatically.
+- **Sources:** behavioral science concepts above (see README *Sources*); test scenarios written by me from a realistic student week.
+- **Assumptions (labeled as assumptions):**
+  - A1. Default buffer of ×1.25 is a reasonable starting correction for the planning fallacy. *Assumption*, not measured on users. Configurable.
+  - A2. 25–60 minute blocks fit how students focus. *Assumption* based on common focus-session practice, configurable.
+  - A3. 240 minutes per day max is a sustainable default outside class. *Assumption*.
+  - A4. The user's own time estimate is the starting point; the app does not invent estimates.
+- **Environment:** a single web page that runs in a modern browser (Chrome/Safari). No install, no account, no server. Data stays in the browser's `localStorage`.
+
+## 4. Boundaries: what it will NOT do
+
+- It will not send any data to an outside service (no AI API, no analytics).
+- It will not sync with Google Calendar in the core (stretch goal only).
+- It will not move a block into the past or after a deadline to "make it fit".
+- It will not hide an overloaded week: if the work does not fit, it says so.
+- It will not judge the quality of the student's work, only whether planned time was done.
+
+## 5. Evaluation (answers to the Nov 19 seven questions)
+
+1. **Who is it for?** The college student described in section 1 (and me as a real user).
+2. **What should it do?** Produce a feasible, spread-out plan of work blocks before deadlines, and make progress visible.
+3. **What does a good result look like?** Every task has enough time scheduled, nothing overlaps, nothing is after a deadline, big tasks start early, no day is overloaded.
+4. **What does good enough mean?** The standards in the table below.
+5. **What will I look at and compare with?** The generated plans for realistic and randomized weeks, compared with a **baseline**: the "night-before" approach most students use today (work on each task in one sitting just before its deadline), implemented as `crammingBaseline()` and run on the same inputs.
+6. **A result that looks good but isn't:** a full-looking calendar where blocks quietly overlap a class, end after the deadline, or a task simply got fewer minutes than needed with no warning.
+7. **A score that could mislead me:** "100% of tasks scheduled" on easy weeks only. So tests include overloaded weeks where the right answer is a warning, and the score counts warnings as correct only when the shortfall is real.
+
+### Criteria and standards
+
+Criteria and standards are committed **before** any results exist.
+
+| # | Criterion | Source | Measure | Standard (pass rule) | Grader |
+|---|---|---|---|---|---|
+| C1 | **Feasible**: plan can actually be followed | The thing itself | Blocks ending after due, outside window, or overlapping busy events/other blocks | 0 violations in 100% of test scenarios | Code |
+| C2 | **Complete or honest**: every task gets its time, or a correct warning | User value (no surprises) | Scheduled minutes vs padded estimate; flagged shortfall | Each task is fully scheduled, OR flagged with shortfall that equals padded estimate minus scheduled minutes. 100% of tasks | Code |
+| C3 | **Overload is caught**: impossible weeks are flagged, not hidden | User value | In scenarios built to be impossible, is at least one task flagged? | 100% of overload scenarios | Code |
+| C4 | **Spread, not crammed** | Expert (present bias, spacing) | For tasks with ≥ 2 h padded work and ≥ 3 days available: number of distinct days with blocks | ≥ 2 days for ≥ 90% of such tasks, and better than the baseline | Code |
+| C5 | **Sustainable days** | Expert / user well-being | Study minutes per day | Never above the daily max in 100% of scenarios | Code |
+| C6 | **Focus-sized blocks** | Expert (focus) | Block length | 100% of blocks 25–60 min, except one leftover of 15–24 min per task | Code |
+| C7 | **Starts early** | Expert (present bias) | Hours between first block and deadline, as a share of available time | Median first block in the first half of the available time; baseline comparison reported | Code |
+| C8 | **Motivation features are correct** | User value | Progress % and streak count on scripted check-off histories | 100% of streak/progress cases correct | Code |
+| C9 | **Brain dump saves typing** | User value | Fields correctly extracted (title, due day, estimate) from 3 realistic dumps vs my hand-labeled answer key | ≥ 80% of fields correct | Code vs answer key labeled by me |
+| C10 | **Fast** | User value (cost/speed) | Scheduler run time on a busy week (10 tasks); my time to plan a week in the app vs on paper | Scheduler < 200 ms; app planning time less than paper planning time | Code (timer) + Person (me, timed) |
+| C11 | **Actually motivating** | User value | Do I follow more of the plan with streaks/check-offs? | *Cannot be measured in one day.* Recorded as an open question, not a pass | Person (future) |
+
+### Test cases linked to criteria
+| Test case file | Purpose | Criteria |
+|---|---|---|
+| `tests/scenarios.js` → `realistic_week` | My actual kind of week: 6 tasks, classes and a job | C1, C2, C4, C5, C6, C7 |
+| `tests/scenarios.js` → `light_week` | Few tasks, lots of time | C1, C2, C4, C7 |
+| `tests/scenarios.js` → `overloaded_week` | More work than hours (must warn) | C2, C3 |
+| `tests/scenarios.js` → `due_tomorrow` | Big task due very soon | C1, C2, C3 |
+| `tests/scenarios.js` → `random_*` (50 seeded random weeks) | Stress test, many runs | C1, C2, C5, C6 |
+| `tests/streak_cases.js` | Scripted check-off histories | C8 |
+| `tests/braindumps/*.txt` + answer keys | Realistic brain dumps | C9 |
+
+**About repeated runs:** the scheduler does not call an AI model at run time; it is deterministic. Variation therefore comes from inputs, so each criterion is checked across many scenarios (4 hand-written + 50 seeded random weeks) instead of rerunning one input.
+
+## 6. Useful core and stretch goals
+
+**Core:** sections 2.1, 2.3, 2.4, 2.5, 2.6 (add tasks → schedule blocks → check off → progress and streak).
+
+**Stretch (kept visible, reported honestly):**
+- S1. Rule-based brain dump parser (2.2). Started today.
+- S2. AI brain dump parsing with a language model. *Conflicts with boundary "no outside services"*; would need an API key and a data notice. Not attempted unless boundary is revised.
+- S3. Learn from actual time: compare estimate vs actual and adjust the buffer.
+- S4. Google Calendar import/export.
+
+## Revision log
+| Date | Change | Caused by |
+|---|---|---|
+| 2026-11-29 | First version | Proposal README |
