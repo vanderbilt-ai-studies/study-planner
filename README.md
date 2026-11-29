@@ -2,7 +2,7 @@
 
 A study planner that tells a student **when** to do each assignment, not just when it is due, and makes finishing feel rewarding. AI 1010 final project, solo: Alexa Blumenthal.
 
-**Latest tested version:** tag [`tested-2026-11-29`](../../tree/tested-2026-11-29) (commit `43a4571`) · [SPEC.md](SPEC.md) · [results/](results/) · [tests/](tests/) · [issues](../../issues?q=is%3Aissue)
+**Latest tested version:** tag [`tested-2026-11-29b`](../../tree/tested-2026-11-29b) (commit `1272724`, full run: [result](results/2026-11-29_123027_heldout2-after-parser-v2.md)) · [SPEC.md](SPEC.md) · [results/](results/) · [tests/](tests/) · [issues](../../issues?q=is%3Aissue)
 
 ## Start here: my most important decisions
 
