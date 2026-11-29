@@ -109,7 +109,7 @@ Everything you type is saved **only in your browser's localStorage on your devic
 ## Sources and credit
 | Source | Why I used it | What I checked | Status |
 |---|---|---|---|
-| Planning fallacy: Kahneman & Tversky (1979); Buehler, Griffin & Ross (1994) | Basis for padding estimates | Led to the ×1.25 buffer (an *assumption*). The size of the correction isn't taken from these papers | Passage not yet re-checked by me |
+| Planning fallacy: Buehler, Griffin & Ross (1994), *Exploring the "planning fallacy"*, J. Personality and Social Psychology; background: Kahneman & Tversky (1979) | Basis for padding estimates | **Checked by me (2026-11-29), abstract:** participants' "predictions of their completion times were too optimistic" for academic and nonacademic tasks. This confirms the direction (students underestimate), so padding is justified. **Missing:** the abstract doesn't give a size of error that maps to a correction factor, so ×1.25 stays an *assumption* (SPEC A1) | ✅ abstract checked; Kahneman & Tversky not re-checked |
 | Present bias: Laibson (1997); O'Donoghue & Rabin (1999) | Why to start big tasks early | Became criterion C7, measured against the cramming baseline | Passage not yet re-checked |
 | Implementation intentions: Gollwitzer (1999) | Why blocks need fixed times | Led to finding and fixing the reshuffle bug (#7) | Passage not yet re-checked |
 | Progress principle: Amabile & Kramer (2011); task-switching costs: Rubinstein, Meyer & Evans (2001) | Check-offs and streaks; balanced days | C8 and C12 | Passage not yet re-checked |
