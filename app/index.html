@@ -150,7 +150,8 @@
       var date = new Date(day0 + d * DAY + 12 * 3600000), dow = date.getDay(), base = midnight(date).getTime();
       state.busy.forEach(function (b) { if (b.days.indexOf(dow) >= 0) busy.push({ start: toMin(base) + hm(b.start), end: toMin(base) + hm(b.end) }); });
     }
-    keep.forEach(function (b) { busy.push({ start: toMin(b.start), end: toMin(b.end) }); });
+    // Done blocks are fixed; pad them by the break length so new blocks keep a 10-min break (issue #7).
+    keep.forEach(function (b) { busy.push({ start: toMin(b.start) - 10, end: toMin(b.end) + 10 }); });
     var s = state.settings;
     var tasks = state.tasks.filter(function (t) { return !t.complete && t.due > now.getTime(); }).map(function (t) {
       var doneMin = keep.filter(function (b) { return b.taskId === t.id; }).reduce(function (x, b) { return x + (b.end - b.start) / 60000; }, 0);
@@ -279,7 +280,10 @@
   document.getElementById("s-ws").value = state.settings.ws; document.getElementById("s-we").value = state.settings.we;
   document.getElementById("s-max").value = state.settings.dailyMax; document.getElementById("s-buf").value = state.settings.buffer;
   var dd = new Date(Date.now() + 2 * DAY); dd.setHours(23, 59, 0, 0); document.getElementById("t-due").value = localInput(dd.getTime());
-  replan();
+  // Keep the saved plan stable across reloads (issue #7). Re-plan only if an
+  // unchecked block was missed (already started), so missed work is rescheduled.
+  var missed = state.blocks.some(function (b) { return !b.done && b.start < Date.now(); });
+  if (missed || !state.blocks.length) replan(); else render();
 })();
 </script>
 </body>
