@@ -50,11 +50,13 @@ var Scheduler = (function () {
     tasks.forEach(function (task) {
       var need = paddedMinutes(task.estimate, s.buffer), remaining = need, perDay = {};
       var firstDay = dayOf(input.now), lastDay = dayOf(task.due);
-      // Pass 1: even blocks, spread one-per-day round robin, earliest day first.
+      // Pass 1: even blocks, spread one-per-day round robin.
+      // v2 (issue #6): among those, prefer the LEAST-LOADED day (tie -> earliest),
+      // so the daily cap is a limit, not a target.
       splitEven(need, s).forEach(function (len) {
         var days = [];
         for (var d = firstDay; d <= lastDay; d++) days.push(d);
-        days.sort(function (a, b) { return ((perDay[a] || 0) - (perDay[b] || 0)) || (a - b); });
+        days.sort(function (a, b) { return ((perDay[a] || 0) - (perDay[b] || 0)) || ((load[a] || 0) - (load[b] || 0)) || (a - b); });
         for (var i = 0; i < days.length; i++) {
           var t = earliestInDay(days[i], len, task);
           if (t >= 0) { place(task, len, t); perDay[days[i]] = (perDay[days[i]] || 0) + 1; remaining -= len; return; }
