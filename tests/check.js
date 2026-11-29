@@ -185,25 +185,26 @@ else {
   verdict("C9", "Brain dump saves typing", right / fields >= 0.8, right + "/" + fields + " fields correct (" + pct(right, fields) + ")" + showBad(misses).replace(/\n      \.\.\. .*/, "") + (misses.length > 5 ? "\n      (all misses: " + misses.length + ")\n      " + misses.slice(5).join("\n      ") : ""), ">= 80% of fields correct");
 }
 
-// ---------- C9 held-out: Alexa's own brain dump (issue #5) ----------
+// ---------- C9 held-out: Alexa's own brain dumps (issues #5, #8) ----------
+// Each dump is scored separately. A dump marked seen:true was looked at before a
+// parser fix, so it is reported but no longer counts as held-out evidence.
 if (typeof HELDOUT_DUMPS !== "undefined") {
-  out("\n=== C9 held-out (written by Alexa, not seen by parser author) ===");
-  if (typeof BrainDump === "undefined") verdict("C9-heldout", "Brain dump, held-out", null, "no BrainDump object", ">= 80% of fields correct");
-  else {
-    var hf = 0, hr = 0, hm = [];
-    HELDOUT_DUMPS.forEach(function (bd) {
-      var got = BrainDump.parse(bd.text, BD_TODAY) || [];
-      out("  parser output: " + JSON.stringify(got));
-      if (got.length !== bd.key.length) hm.push(bd.name + ": " + got.length + " items, expected " + bd.key.length);
-      bd.key.forEach(function (k, i) {
-        var g = got[i] || {}; hf += 3;
-        if (jacc(g.title, k.title) >= 0.5) hr++; else hm.push("#" + (i + 1) + " title '" + g.title + "' vs '" + k.title + "'");
-        if (g.dueDay === k.dueDay) hr++; else hm.push("#" + (i + 1) + " dueDay " + g.dueDay + " vs " + k.dueDay);
-        if (g.estimate === k.estimate) hr++; else hm.push("#" + (i + 1) + " estimate " + g.estimate + " vs " + k.estimate);
-      });
+  out("\n=== C9 held-out (written by Alexa) ===");
+  HELDOUT_DUMPS.forEach(function (bd) {
+    var id = "C9-" + bd.name + (bd.seen ? "(seen)" : "");
+    var label = bd.seen ? "Brain dump - SEEN before fix, not held-out evidence" : "Brain dump - held-out";
+    if (typeof BrainDump === "undefined") { verdict(id, label, null, "no BrainDump object", ">= 80% of fields correct"); return; }
+    var hf = 0, hr = 0, hm = [], got = BrainDump.parse(bd.text, BD_TODAY) || [];
+    out("  parser output: " + JSON.stringify(got));
+    if (got.length !== bd.key.length) hm.push(got.length + " items, expected " + bd.key.length);
+    bd.key.forEach(function (k, i) {
+      var g = got[i] || {}; hf += 3;
+      if (jacc(g.title, k.title) >= 0.5) hr++; else hm.push("#" + (i + 1) + " title '" + g.title + "' vs '" + k.title + "'");
+      if (g.dueDay === k.dueDay) hr++; else hm.push("#" + (i + 1) + " dueDay " + g.dueDay + " vs " + k.dueDay);
+      if (g.estimate === k.estimate) hr++; else hm.push("#" + (i + 1) + " estimate " + g.estimate + " vs " + k.estimate);
     });
-    verdict("C9-heldout", "Brain dump, held-out", hr / hf >= 0.8, hr + "/" + hf + " fields correct (" + pct(hr, hf) + ")" + (hm.length ? "\n      " + hm.join("\n      ") : ""), ">= 80% of fields correct (same rule as C9)");
-  }
+    verdict(id, label, hr / hf >= 0.8, hr + "/" + hf + " fields correct (" + pct(hr, hf) + ")" + (hm.length ? "\n      " + hm.join("\n      ") : ""), ">= 80% of fields correct (same rule as C9)");
+  });
 }
 
 out("\n=== SUMMARY ===\n" + SUMMARY.join("\n"));
