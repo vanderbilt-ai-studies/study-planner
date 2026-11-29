@@ -12,7 +12,7 @@ OUTFILE="results/${STAMP}_${LABEL}.md"
 
 APP_FILES=""
 for f in app/scheduler.js app/progress.js app/braindump.js; do [ -f "$f" ] && APP_FILES="$APP_FILES $f"; done
-TEST_FILES="tests/scenarios.js tests/baseline.js tests/streak_cases.js tests/braindumps.js"
+TEST_FILES="tests/scenarios.js tests/baseline.js tests/streak_cases.js tests/braindumps.js tests/braindump_heldout.js"
 
 RAW=$($JSC $TEST_FILES $APP_FILES tests/check.js 2>&1)
 
