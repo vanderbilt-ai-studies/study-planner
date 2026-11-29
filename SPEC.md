@@ -73,7 +73,7 @@ Criteria and standards are committed **before** any results exist.
 | C3 | **Overload is caught**: impossible weeks are flagged, not hidden | User value | In scenarios built to be impossible, is at least one task flagged? | 100% of overload scenarios | Code |
 | C4 | **Spread, not crammed** | Expert (present bias, spacing) | For tasks with ≥ 2 h padded work and ≥ 3 days available: number of distinct days with blocks | ≥ 2 days for ≥ 90% of such tasks, and better than the baseline | Code |
 | C5 | **Sustainable days** | Expert / user well-being | Study minutes per day | Never above the daily max in 100% of scenarios | Code |
-| C6 | **Focus-sized blocks** | Expert (focus) | Block length | 100% of blocks 25–60 min, except one leftover of 15–24 min per task | Code |
+| C6 | **Focus-sized blocks** | Expert (focus) | Block length | 100% of blocks 25–60 min, except one leftover of 15–24 min per task (a task under 25 min in total gets one block of its full length) | Code |
 | C7 | **Starts early** | Expert (present bias) | Hours between first block and deadline, as a share of available time | Median first block in the first half of the available time; baseline comparison reported | Code |
 | C8 | **Motivation features are correct** | User value | Progress % and streak count on scripted check-off histories | 100% of streak/progress cases correct | Code |
 | C9 | **Brain dump saves typing** | User value | Fields correctly extracted (title, due day, estimate) from 3 realistic dumps vs my hand-labeled answer key | ≥ 80% of fields correct | Code vs answer key labeled by me |
@@ -89,7 +89,7 @@ Criteria and standards are committed **before** any results exist.
 | `tests/scenarios.js` → `due_tomorrow` | Big task due very soon | C1, C2, C3 |
 | `tests/scenarios.js` → `random_*` (50 seeded random weeks) | Stress test, many runs | C1, C2, C5, C6 |
 | `tests/streak_cases.js` | Scripted check-off histories | C8 |
-| `tests/braindumps/*.txt` + answer keys | Realistic brain dumps | C9 |
+| `tests/braindumps.js` (3 dumps + answer keys) | Realistic brain dumps | C9 |
 
 **About repeated runs:** the scheduler does not call an AI model at run time; it is deterministic. Variation therefore comes from inputs, so each criterion is checked across many scenarios (4 hand-written + 50 seeded random weeks) instead of rerunning one input.
 
@@ -107,3 +107,4 @@ Criteria and standards are committed **before** any results exist.
 | Date | Change | Caused by |
 |---|---|---|
 | 2026-11-29 | First version | Proposal README |
+| 2026-11-29 | C6 clarified: a task whose whole padded time is under 25 min gets one block of exactly that length. Brain dump cases moved to `tests/braindumps.js`. The "10-min break" rule is reported as info (no standard). Made **before** any results. | Writing graders, issue #2 |

@@ -1,0 +1,171 @@
+// Code graders for SPEC criteria C1-C10 (issue #2).
+// Loaded after scenarios.js, baseline.js, streak_cases.js, braindumps.js and the app files.
+// Standards here must match SPEC.md section 5 exactly.
+var out = (typeof print === "function") ? print : function (s) { console.log(s); };
+var SUMMARY = [];
+function verdict(id, name, ok, detail, standard) {
+  var v = ok === null ? "BLOCKED" : (ok ? "PASS" : "FAIL");
+  SUMMARY.push(id + " " + v);
+  out(id + " " + name + "\n    result:   " + detail + "\n    standard: " + standard + "\n    => " + v);
+}
+function padded(est, buffer) { return Math.ceil(est * buffer / 5) * 5; }
+function dayOf(t) { return Math.floor(t / 1440); }
+function median(a) { if (!a.length) return NaN; var s = a.slice().sort(function (x, y) { return x - y; }); var m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+function pct(n, d) { return d ? (100 * n / d).toFixed(1) + "%" : "n/a"; }
+
+// ---------- per-plan analysis ----------
+function analyze(sc, plan) {
+  var inp = sc.input, st = inp.settings, r = { c1: [], c2: [], c5: [], c6: [], spreadElig: 0, spreadOk: 0, startFracs: [], breakViol: 0, flagged: plan.atRisk.length };
+  var taskById = {}; inp.tasks.forEach(function (t) { taskById[t.id] = t; });
+  var blocks = plan.blocks.slice().sort(function (a, b) { return a.start - b.start; });
+  // C1 feasibility
+  blocks.forEach(function (b) {
+    var t = taskById[b.taskId];
+    if (!t) { r.c1.push("unknown task " + b.taskId); return; }
+    if (b.end <= b.start) r.c1.push(b.taskId + " empty/negative block");
+    if (b.start < inp.now) r.c1.push(b.taskId + " starts in the past");
+    if (b.end > t.due) r.c1.push(b.taskId + " ends after due");
+    var d = dayOf(b.start);
+    if (dayOf(b.end - 1) !== d || b.start - d * 1440 < inp.window.start || b.end - d * 1440 > inp.window.end) r.c1.push(b.taskId + " outside work window");
+    inp.busy.forEach(function (e) { if (b.start < e.end && b.end > e.start) r.c1.push(b.taskId + " overlaps busy event"); });
+  });
+  for (var i = 1; i < blocks.length; i++) {
+    if (blocks[i].start < blocks[i - 1].end) r.c1.push("blocks overlap: " + blocks[i - 1].taskId + "/" + blocks[i].taskId);
+    else if (dayOf(blocks[i].start) === dayOf(blocks[i - 1].start) && blocks[i].start - blocks[i - 1].end < st.breakMin) r.breakViol++;
+  }
+  // C2 complete or honest
+  inp.tasks.forEach(function (t) {
+    var need = padded(t.estimate, st.buffer);
+    var got = 0, mine = blocks.filter(function (b) { return b.taskId === t.id; });
+    mine.forEach(function (b) { got += b.end - b.start; });
+    var flag = plan.atRisk.filter(function (a) { return a.taskId === t.id; })[0];
+    if (flag) { if (!(flag.shortfall > 0 && got + flag.shortfall === need)) r.c2.push(t.id + " flagged shortfall " + flag.shortfall + " but need " + need + " - got " + got); }
+    else if (got !== need) r.c2.push(t.id + " scheduled " + got + " of " + need + " min with no warning");
+    // C6 block size
+    var small = 0;
+    mine.forEach(function (b) {
+      var len = b.end - b.start;
+      if (need < st.minBlock && mine.length === 1 && len === need) return;
+      if (len >= st.minBlock && len <= st.maxBlock) return;
+      if (len >= st.minLeftover && len < st.minBlock) { small++; return; }
+      r.c6.push(t.id + " block of " + len + " min");
+    });
+    if (small > 1) r.c6.push(t.id + " has " + small + " leftover blocks");
+    // C4 spread
+    var availDays = 0;
+    for (var d = dayOf(inp.now); d <= dayOf(t.due); d++) {
+      var a = Math.max(inp.now, d * 1440 + inp.window.start), z = Math.min(t.due, d * 1440 + inp.window.end);
+      if (z - a >= st.minBlock) availDays++;
+    }
+    if (need >= 120 && availDays >= 3) {
+      r.spreadElig++;
+      var days = {}; mine.forEach(function (b) { days[dayOf(b.start)] = 1; });
+      if (Object.keys(days).length >= 2) r.spreadOk++;
+    }
+    // C7 start early
+    if (mine.length) r.startFracs.push((mine[0].start - inp.now) / (t.due - inp.now));
+  });
+  // C5 daily max
+  var perDay = {}; blocks.forEach(function (b) { perDay[dayOf(b.start)] = (perDay[dayOf(b.start)] || 0) + b.end - b.start; });
+  Object.keys(perDay).forEach(function (d) { if (perDay[d] > st.dailyMax) r.c5.push("day " + d + ": " + perDay[d] + " min"); });
+  return r;
+}
+
+function runAll(fn) {
+  var agg = { scen: 0, c1Bad: [], c2Bad: [], c3Bad: [], c3N: 0, c5Bad: [], c6Bad: [], spreadElig: 0, spreadOk: 0, startFracs: [], breakViol: 0, tasks: 0, flaggedTasks: 0 };
+  SCENARIOS.forEach(function (sc) {
+    var plan = fn(JSON.parse(JSON.stringify(sc.input)));
+    var r = analyze(sc, plan); agg.scen++; agg.tasks += sc.input.tasks.length; agg.flaggedTasks += r.flagged;
+    if (r.c1.length) agg.c1Bad.push(sc.name + ": " + r.c1.slice(0, 3).join("; "));
+    if (r.c2.length) agg.c2Bad.push(sc.name + ": " + r.c2.slice(0, 3).join("; "));
+    if (r.c5.length) agg.c5Bad.push(sc.name + ": " + r.c5.slice(0, 3).join("; "));
+    if (r.c6.length) agg.c6Bad.push(sc.name + ": " + r.c6.slice(0, 3).join("; "));
+    if (sc.expectOverload !== null) {
+      agg.c3N++;
+      if (sc.expectOverload && r.flagged === 0) agg.c3Bad.push(sc.name + ": overload NOT flagged");
+      if (!sc.expectOverload && r.flagged > 0) agg.c3Bad.push(sc.name + ": false alarm on a feasible week");
+    }
+    agg.spreadElig += r.spreadElig; agg.spreadOk += r.spreadOk; agg.startFracs = agg.startFracs.concat(r.startFracs); agg.breakViol += r.breakViol;
+    if (sc.name === "realistic_week") agg.realisticPlan = plan;
+  });
+  return agg;
+}
+
+function showBad(list) { return list.length ? "\n      " + list.slice(0, 5).join("\n      ") + (list.length > 5 ? "\n      ... " + (list.length - 5) + " more" : "") : ""; }
+
+// ---------- scheduler criteria ----------
+out("=== Scheduler: " + SCENARIOS.length + " scenarios (4 hand-written + 50 seeded random) ===");
+var base = runAll(crammingBaseline);
+var hasSched = typeof Scheduler !== "undefined" && typeof Scheduler.schedule === "function";
+var plan = null;
+if (hasSched) { try { plan = runAll(Scheduler.schedule); } catch (e) { out("Scheduler crashed: " + e); plan = null; } }
+
+if (!plan) {
+  ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C10"].forEach(function (c) { verdict(c, "(scheduler)", null, "no working Scheduler.schedule in app/scheduler.js", "see SPEC"); });
+  out("baseline alone: C1 " + (base.scen - base.c1Bad.length) + "/" + base.scen + " ok; C2 " + (base.scen - base.c2Bad.length) + "/" + base.scen +
+      "; C3 " + (base.c3N - base.c3Bad.length) + "/" + base.c3N + "; C4 spread " + pct(base.spreadOk, base.spreadElig) + "; C5 " + (base.scen - base.c5Bad.length) + "/" + base.scen +
+      " within daily max; C6 " + (base.scen - base.c6Bad.length) + "/" + base.scen + "; C7 median start " + median(base.startFracs).toFixed(3));
+} else {
+  verdict("C1", "Feasible", plan.c1Bad.length === 0,
+    "planner: " + (plan.scen - plan.c1Bad.length) + "/" + plan.scen + " scenarios with 0 violations" + showBad(plan.c1Bad) +
+    "\n              baseline: " + (base.scen - base.c1Bad.length) + "/" + base.scen, "0 violations in 100% of scenarios");
+  verdict("C2", "Complete or honest", plan.c2Bad.length === 0,
+    "planner: " + (plan.scen - plan.c2Bad.length) + "/" + plan.scen + " scenarios fully correct; " + plan.flaggedTasks + "/" + plan.tasks + " tasks flagged at risk" + showBad(plan.c2Bad) +
+    "\n              baseline: " + (base.scen - base.c2Bad.length) + "/" + base.scen + "; " + base.flaggedTasks + "/" + base.tasks + " flagged", "100% of tasks fully scheduled or correctly flagged");
+  verdict("C3", "Overload caught, no false alarms", plan.c3Bad.length === 0,
+    "planner: " + (plan.c3N - plan.c3Bad.length) + "/" + plan.c3N + " hand-written scenarios correct" + showBad(plan.c3Bad) +
+    "\n              baseline: " + (base.c3N - base.c3Bad.length) + "/" + base.c3N, "100% of overload scenarios flagged");
+  var pRate = plan.spreadElig ? plan.spreadOk / plan.spreadElig : 0, bRate = base.spreadElig ? base.spreadOk / base.spreadElig : 0;
+  verdict("C4", "Spread, not crammed", pRate >= 0.9 && pRate > bRate,
+    "planner: " + plan.spreadOk + "/" + plan.spreadElig + " eligible tasks on >=2 days (" + pct(plan.spreadOk, plan.spreadElig) + ")" +
+    "\n              baseline: " + base.spreadOk + "/" + base.spreadElig + " (" + pct(base.spreadOk, base.spreadElig) + ")", ">= 90% and better than baseline");
+  verdict("C5", "Sustainable days", plan.c5Bad.length === 0,
+    "planner: " + (plan.scen - plan.c5Bad.length) + "/" + plan.scen + " scenarios within daily max" + showBad(plan.c5Bad) +
+    "\n              baseline: " + (base.scen - base.c5Bad.length) + "/" + base.scen, "never above daily max (240 min) in 100% of scenarios");
+  verdict("C6", "Focus-sized blocks", plan.c6Bad.length === 0,
+    "planner: " + (plan.scen - plan.c6Bad.length) + "/" + plan.scen + " scenarios all blocks 25-60 (one 15-24 leftover allowed)" + showBad(plan.c6Bad) +
+    "\n              baseline: " + (base.scen - base.c6Bad.length) + "/" + base.scen, "100% of blocks in range");
+  var pm = median(plan.startFracs), bm = median(base.startFracs);
+  verdict("C7", "Starts early", pm < 0.5 && pm < bm,
+    "planner median first-block position: " + pm.toFixed(3) + " of available time\n              baseline: " + bm.toFixed(3),
+    "median < 0.5 (first half) and earlier than baseline");
+  // C10 speed
+  var t0 = Date.now(), runs = 20;
+  for (var k = 0; k < runs; k++) Scheduler.schedule(JSON.parse(JSON.stringify(SPEED_SCENARIO.input)));
+  var avg = (Date.now() - t0) / runs;
+  verdict("C10", "Fast (scheduler part)", avg < 200, "average " + avg.toFixed(1) + " ms over " + runs + " runs, 10 tasks", "< 200 ms (planning-time vs paper part is a person-graded test, see results/)");
+  out("info: spec rule 2.4 '10-min break between blocks' - same-day gaps under 10 min: planner " + plan.breakViol + ", baseline " + base.breakViol + " (no standard; informational)");
+}
+
+// ---------- C8 progress & streak ----------
+out("\n=== C8 progress & streak ===");
+if (typeof Progress === "undefined") verdict("C8", "Motivation features correct", null, "no Progress object in app/", "100% of cases");
+else {
+  var bad = [], n = 0;
+  STREAK_CASES.forEach(function (c) { n++; var g = Progress.computeStreak(c.days, c.today); if (g !== c.expect) bad.push("streak '" + c.name + "': got " + g + ", expected " + c.expect); });
+  PROGRESS_CASES.forEach(function (c) { n++; var g = Progress.taskProgress(c.blocks, c.done); if (g !== c.expect) bad.push("progress '" + c.name + "': got " + g + ", expected " + c.expect); });
+  verdict("C8", "Motivation features correct", bad.length === 0, (n - bad.length) + "/" + n + " cases correct" + showBad(bad), "100% of cases");
+}
+
+// ---------- C9 brain dump ----------
+out("\n=== C9 brain dump ===");
+var STOP = { due: 1, by: 1, the: 1, a: 1, an: 1, for: 1, on: 1, at: 1, before: 1, to: 1 };
+function toks(s) { var o = {}; String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).forEach(function (w) { if (w && !STOP[w]) o[w] = 1; }); return o; }
+function jacc(a, b) { var A = toks(a), B = toks(b), i = 0, u = {}; Object.keys(A).forEach(function (k) { u[k] = 1; if (B[k]) i++; }); Object.keys(B).forEach(function (k) { u[k] = 1; }); var n = Object.keys(u).length; return n ? i / n : 1; }
+if (typeof BrainDump === "undefined") verdict("C9", "Brain dump saves typing", null, "no BrainDump object in app/ (stretch S1)", ">= 80% of fields correct");
+else {
+  var fields = 0, right = 0, misses = [];
+  BRAINDUMPS.forEach(function (bd) {
+    var got = BrainDump.parse(bd.text, BD_TODAY) || [];
+    if (got.length !== bd.key.length) misses.push(bd.name + ": " + got.length + " items, expected " + bd.key.length);
+    bd.key.forEach(function (k, i) {
+      var g = got[i] || {}; fields += 3;
+      if (jacc(g.title, k.title) >= 0.5) right++; else misses.push(bd.name + "#" + (i + 1) + " title '" + g.title + "' vs '" + k.title + "'");
+      if (g.dueDay === k.dueDay) right++; else misses.push(bd.name + "#" + (i + 1) + " dueDay " + g.dueDay + " vs " + k.dueDay);
+      if (g.estimate === k.estimate) right++; else misses.push(bd.name + "#" + (i + 1) + " estimate " + g.estimate + " vs " + k.estimate);
+    });
+  });
+  verdict("C9", "Brain dump saves typing", right / fields >= 0.8, right + "/" + fields + " fields correct (" + pct(right, fields) + ")" + showBad(misses).replace(/\n      \.\.\. .*/, "") + (misses.length > 5 ? "\n      (all misses: " + misses.length + ")\n      " + misses.slice(5).join("\n      ") : ""), ">= 80% of fields correct");
+}
+
+out("\n=== SUMMARY ===\n" + SUMMARY.join("\n"));
