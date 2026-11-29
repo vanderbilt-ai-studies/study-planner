@@ -79,6 +79,38 @@ var Scheduler = (function () {
       }
       if (remaining > 0) atRisk.push({ taskId: task.id, shortfall: remaining });
     });
+
+    // Pass 3 (v3, issue #6): level the load. Repeatedly move a block off the
+    // heaviest day to a lighter day when that lowers the peak and every rule
+    // (deadline, window, busy, breaks, daily max) still holds.
+    var taskById = {}; input.tasks.forEach(function (t) { taskById[t.id] = t; });
+    function daysOfTask(id) { var o = {}; blocks.forEach(function (b) { if (b.taskId === id) o[dayOf(b.start)] = 1; }); return Object.keys(o).length; }
+    for (var iter = 0; iter < 500; iter++) {
+      var dayKeys = Object.keys(load).map(Number).filter(function (d) { return load[d] > 0; });
+      if (!dayKeys.length) break;
+      dayKeys.sort(function (a, b) { return load[b] - load[a]; });
+      var peakDay = dayKeys[0], peak = load[peakDay], moved = false;
+      var onPeak = blocks.filter(function (b) { return dayOf(b.start) === peakDay; });
+      onPeak.sort(function (a, b) { return (b.end - b.start) - (a.end - a.start); });
+      for (var k = 0; k < onPeak.length && !moved; k++) {
+        var blk = onPeak[k], len = blk.end - blk.start, task = taskById[blk.taskId];
+        var spreadBefore = daysOfTask(blk.taskId);
+        var idx = blocks.indexOf(blk); blocks.splice(idx, 1); load[peakDay] -= len;
+        var targets = [];
+        for (var d = dayOf(input.now); d <= dayOf(task.due); d++) if (d !== peakDay && (load[d] || 0) + len < peak) targets.push(d);
+        targets.sort(function (a, b) { return ((load[a] || 0) - (load[b] || 0)) || (a - b); });
+        for (var q = 0; q < targets.length && !moved; q++) {
+          var t = earliestInDay(targets[q], len, task);
+          if (t >= 0) {
+            place(task, len, t);
+            if (spreadBefore >= 2 && daysOfTask(blk.taskId) < 2) { blocks.pop(); load[targets[q]] -= len; continue; }
+            moved = true;
+          }
+        }
+        if (!moved) { blocks.splice(idx, 0, blk); load[peakDay] += len; }
+      }
+      if (!moved) break;
+    }
     blocks.sort(function (a, b) { return a.start - b.start; });
     return { blocks: blocks, atRisk: atRisk };
   }
