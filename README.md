@@ -1,55 +1,121 @@
 # Study Planner That Actually Gets Used
 
-> **Status:** Proposal (draft). Key decisions, the specification, and results will be linked here as the project develops.
+A study planner that tells a student **when** to do each assignment, not just when it is due, and makes finishing feel rewarding. AI 1010 final project, solo: Alexa Blumenthal.
+
+**Latest tested version:** tag [`tested-2026-11-29`](../../tree/tested-2026-11-29) (commit `43a4571`) · [SPEC.md](SPEC.md) · [results/](results/) · [tests/](tests/) · [issues](../../issues?q=is%3Aissue)
+
+## Start here: my most important decisions
+
+| # | Decision | What I chose and why | Where it shows |
+|---|---|---|---|
+| 1 | **Write the tests before the scheduler, and don't let the builder edit them** | Standards can't be bent to fit results | [#2](../../issues/2), commit `5997572` (tests) comes before `0a04f8f` (scheduler), [CLAUDE.md](CLAUDE.md) |
+| 2 | **Planning-fallacy buffer ×1.25, 4 h/day max, rule-based brain dump (no AI API)** | Chose these over ×1.5 / 6 h / sending text to an AI service. The AI option would send personal schedule text to an outside service | [Decision log #1](../../issues/1), SPEC assumptions A1, A3 |
+| 3 | **v1 passed every test, but I rejected it** | Reading the real plan showed 4 h of 5 subjects on day 1 and ~1 h/day at the end. I added a balance criterion (C12), *admitting it came after seeing results*, and kept the v1 evidence | [#6](../../issues/6), SPEC revision log, commit `e32c217` |
+| 4 | **Stopped the fix loop with C12 still failing** instead of lowering the standard | 27% → 68% → 77% balanced; 4 of the remaining failures are forced by deadlines | [#6 comment](../../issues/6) |
+| 5 | **Browser test overruled passing unit tests** | Found 2 bugs (no break after a done block; plan reshuffled on reload) that break the "specific time" idea. Fixed and re-checked | [#7](../../issues/7), [browser result](results/2026-11-29_browser-check-issue7.md) |
 
 ## The ambition
 
-**What it makes possible:** A student types in their assignments, or just dumps everything on their mind, and gets back a realistic weekly plan. Each assignment has an estimated time, and that time is placed into specific work blocks on their calendar before the due date. The planner then makes doing the work feel rewarding with check-offs, streaks, and visible progress.
+**What it makes possible:** A student types in assignments, or just dumps everything on their mind, and gets a realistic plan: each assignment's time is padded for underestimation and placed in specific work blocks before the deadline. Check-offs, progress bars and a streak make doing the work feel rewarding.
 
-**For whom:** College students who juggle several classes, clubs, and jobs and who know *what* is due but not *when* they will actually do it.
+**For whom:** College students juggling several classes, clubs and jobs, who know *what* is due but not *when* they'll do it. I'm one of them.
 
-**Why it matters:** Most planners only list deadlines. They leave the hardest part to the student: estimating how long things take and finding time to do them. That is where procrastination starts. A due date three days away feels like plenty of time until you notice the essay takes five hours and you only have two free evenings.
+**Why it matters:** Planners list deadlines and leave the hard part (estimating time and finding it) to the student. That's where procrastination starts.
 
-**What makes it a stretch:**
-- Turning a messy brain dump ("bio lab due thurs, email prof, study for chem quiz??") into clean tasks with due dates and time estimates.
-- Making time estimates realistic, because people usually underestimate how long work takes (the *planning fallacy*).
-- Scheduling blocks that fit around existing commitments, don't overlap, and finish before each deadline.
-- Using motivation psychology (small wins, streaks, progress feedback) in a way that helps follow-through instead of just looking nice.
+**What made it a stretch:** realistic time estimates, a schedule that fits around real commitments without overlaps or missed deadlines, turning messy notes into tasks, and using motivation psychology in a way that helps follow-through.
 
-## The opportunity
+## The opportunity, and the expertise I bring
 
-**What AI enables:** A language model can read unstructured text such as a brain dump or a syllabus and pull out tasks, dates, and reasonable time estimates. Before that was possible, a planner needed a student to fill in a form for every task, and most people quit doing that after a week. AI coding agents also make it realistic for me to build a working app in the time available.
+**AI:** AI coding agents (Claude Code) made it realistic for me to build and test a working app solo in a day. My job was the decisions, the standards and checking the evidence.
 
-**What expertise I bring:** I study Human and Organizational Development (HOD), which focuses on how people make decisions and why they act or don't act. I have done research on motivation and decision making at UCLA, have a background in behavioral economics, and took psychology in high school. That background shapes the design choices:
-- **Planning fallacy:** people underestimate how long tasks take, so the planner makes time estimates explicit and later compares them with actual time.
-- **Present bias:** a deadline next week feels less urgent than something fun now, so the planner turns distant deadlines into small blocks scheduled for today.
-- **Implementation intentions:** a specific plan ("Tuesday 3–4pm, bio lab intro") makes follow-through more likely than a vague intention ("do bio lab"), and scheduled blocks are exactly that.
-- **Small wins and streaks:** frequent, visible progress keeps motivation up. Part of the project is checking that these features encourage real work and not just ticking boxes.
+**My expertise:** I study Human and Organizational Development (how people make decisions and why they act or don't), did research on motivation and decision making at UCLA, have a background in behavioral economics, and took psychology in high school. Each design choice comes from that:
+- **Planning fallacy** → estimates are padded (×1.25) and the padding is shown to the user.
+- **Present bias** → big tasks become small blocks that start soon, not near the deadline.
+- **Implementation intentions** → every block has an exact day and time, so the plan must stay stable (see #7).
+- **Small wins, depletion, task-switching** → check-offs, progress bars and streaks, 25–60 min blocks, a daily cap, and (after #6) an even daily load.
 
-I am also the target user: a college student juggling several courses and deadlines.
+## Try it
 
-## Planned core vs. stretch goals
+No install or account needed. You need Python 3, which macOS already has.
+```bash
+git clone https://github.com/alexablumenthal/study-planner.git
+```
+```bash
+cd study-planner && python3 -m http.server 8765 --directory app
+```
+Then open http://localhost:8765. You can also just double-click `app/index.html`.
 
-**Useful core (must work):**
-1. Add assignments with a due date and an estimated time.
-2. Automatically create work blocks in free time before each due date.
-3. Check off blocks/tasks, with a streak and progress display.
+1. Type a brain dump (one item per line, e.g. `bio lab report due thurs 3h`) → **Sort it into tasks** → fill in any blanks → **add**.
+2. Or use **Add a task**. Optionally open **My schedule & settings** to add classes or a job.
+3. Check off blocks in **Today** to fill progress bars and build your streak.
 
-**Stretch goals (attempted, reported honestly whether they work or not):**
-- Brain-dump box that the AI turns into tasks with estimates.
-- AI time estimates that adjust based on how long past tasks actually took.
-- Import from or export to Google Calendar.
+Run the tests (macOS): `bash tests/run.sh mylabel` writes a result file to `results/`.
 
-## How it will be evaluated (preview)
+## How I evaluated it
 
-- **Baseline:** a plain to-do list or paper planner, i.e. how students plan today.
-- **Checks:** whether every task is scheduled before its deadline with no overlapping blocks (checked by code); whether AI-extracted tasks match what a person would pull from the same brain dump; how close time estimates are to actual time spent.
-- Details will go in `SPEC.md`.
+Full criteria, standards and the seven evaluation questions are in [SPEC.md §5](SPEC.md#5-evaluation-answers-to-the-nov-19-seven-questions). Standards were committed before any results, except C12, which is labeled as added afterwards.
 
-## Team
+- **Baseline:** the "night-before" approach most students use today (`tests/baseline.js`): each task's work goes in the latest free time before its deadline. It gets the same padded hours, so the comparison isolates *when* work happens.
+- **Graders:** code for C1–C10 and C12 (`tests/check.js`); a person-run browser procedure for the real page ([result](results/2026-11-29_browser-check-issue7.md)); a person for C11 (not yet done).
+- **Many runs:** the scheduler is deterministic (no AI at run time), so variety comes from inputs: 4 hand-written weeks and 50 seeded random weeks (312 tasks).
 
-Solo project: all decisions, direction of AI agents, and evaluation are mine.
+### Results (latest: [after-issue7-regression](results/2026-11-29_120050_after-issue7-regression.md), commit `43a4571`)
 
-## AI use
+| Criterion | Standard | Planner | Baseline (cramming) | |
+|---|---|---|---|---|
+| C1 Feasible (no overlaps, before deadline, in window) | 0 violations, 100% | 54/54 | 54/54 | ✅ |
+| C2 Complete, or honest warning | 100% | 54/54 (21 tasks flagged) | 54/54 | ✅ |
+| C3 Overload caught, no false alarms | 100% | 4/4 | 3/4 | ✅ |
+| C4 Big tasks spread over ≥ 2 days | ≥ 90% and > baseline | 95.9% | 37.6% | ✅ |
+| C5 Never over 4 h/day | 100% | 54/54 | 4/54 | ✅ |
+| C6 Focus-sized blocks (25–60 min) | 100% | 54/54 | 0/54 | ✅ |
+| C7 Starts early (median position of first block) | < 0.5 and < baseline | 0.290 | 0.942 | ✅ |
+| C8 Streak and progress correct | 100% | 13/13 | — | ✅ |
+| C9 Brain dump fields correct | ≥ 80% | 51/51 | — | ✅ *but see limits* |
+| C10 Scheduler speed | < 200 ms | ~0.1 ms | — | ✅ (person part not done) |
+| C11 Actually motivating | person test | not measured | — | ⏳ open |
+| **C12 Even daily load** *(added after v1)* | ≥ 90% of feasible weeks | **77.3%** | 1.9% | ❌ |
 
-This project uses AI (Claude / Claude Code) to help draft documents and write code. A full AI use note, a data notice, and source credits will be added as the work proceeds.
+### Verdict
+
+**The core works and beats the way students plan today.** On every week tested, it produces a plan you could actually follow, and it warns instead of hiding work that doesn't fit. Compared with night-before cramming, it spreads big tasks over several days (96% vs 38%), keeps days under 4 hours (54/54 weeks vs 4/54), and starts work early (29% of the way to the deadline vs 94%).
+
+**How I weighed criteria that pull apart:** balancing the load (C12) made work start a bit later (C7 went from 0.09 to 0.29). I chose balance, because a 4-hour, 5-subject day is what makes people abandon a plan. C7 still passes easily.
+
+**What fails or remains uncertain:**
+- **C12 fails** (77% vs 90%). Four of the failing weeks can't pass because of their deadlines, so my standard may be too strict for very front-loaded weeks. I didn't lower it ([#6](../../issues/6)).
+- **C9's 100% is not trustworthy yet.** The same agent wrote the parser *and* drafted the answer keys, so it may be tuned to them. It needs a held-out brain dump that I write myself ([#5](../../issues/5), still open).
+- **No evidence yet that it motivates anyone (C11),** or that it's faster than paper (C10, person part). That needs real use over several days.
+- The ×1.25 buffer and 4 h cap are **assumptions**, not measured.
+
+## Iteration record
+1. **v1** ([result](results/2026-11-29_115323_scheduler-v1.md)): passed all tests, but the plan was front-loaded → added C12 → v1 scored 27% ([result](results/2026-11-29_115543_v1-before-fix-C12.md)).
+2. **v2** (least-loaded day): 68% ([result](results/2026-11-29_115553_v2-after-fix.md)). **v3** (leveling pass): 77%, no regressions ([result](results/2026-11-29_115634_v3-after-fix.md)). Stopped with an honest FAIL ([#6](../../issues/6)).
+3. **Browser test** found 2 page bugs → fixed → retested before and after, plus a regression run ([#7](../../issues/7)).
+
+## Limits and what's unfinished
+- Stretch goals not done: AI brain-dump parsing (S2, deliberately not attempted, see boundary), learning from actual time spent (S3), Google Calendar sync (S4).
+- Busy times can only be weekly repeats. One-off events aren't supported.
+- Checked in Chromium (desktop width) only. Not checked on a phone or in Safari.
+- Missed blocks get rescheduled automatically, but there's no "I'm behind" message yet.
+
+## Data notice
+Everything you type is saved **only in your browser's localStorage on your device**. The page makes **no network requests**: no server, no AI service, no analytics. Clearing your browser data deletes your plan. If you run it with `python3 -m http.server`, that server runs on your own computer and only serves the files.
+
+## Sources and credit
+| Source | Why I used it | What I checked | Status |
+|---|---|---|---|
+| Planning fallacy: Kahneman & Tversky (1979); Buehler, Griffin & Ross (1994) | Basis for padding estimates | Led to the ×1.25 buffer (an *assumption*). The size of the correction isn't taken from these papers | Passage not yet re-checked by me |
+| Present bias: Laibson (1997); O'Donoghue & Rabin (1999) | Why to start big tasks early | Became criterion C7, measured against the cramming baseline | Passage not yet re-checked |
+| Implementation intentions: Gollwitzer (1999) | Why blocks need fixed times | Led to finding and fixing the reshuffle bug (#7) | Passage not yet re-checked |
+| Progress principle: Amabile & Kramer (2011); task-switching costs: Rubinstein, Meyer & Evans (2001) | Check-offs and streaks; balanced days | C8 and C12 | Passage not yet re-checked |
+| Test scenarios | Realistic student weeks | Written from my own kind of week (`realistic_week`) plus seeded random weeks | — |
+
+No outside code libraries are used. The page is plain HTML and JavaScript.
+
+## AI use note
+- **Tools:** Claude Code (desktop app) running Claude Opus 5.5, on 2026-11-29.
+- **What I asked it to do:** draft the README, SPEC and issues from my idea and answers; write the tests, baseline, scheduler, page and brain-dump parser; run tests; drive the page in a browser; and write result files.
+- **What I decided:** the project idea, the target user, the buffer, daily cap and no-AI brain dump ([#1](../../issues/1)); rejecting the passing-but-front-loaded v1 and adding C12 ([#6](../../issues/6)); stopping with C12 failing instead of lowering it.
+- **What I kept or changed:** I kept the generated code after checking it against tests and in the browser. I corrected the brain-dump answer keys' label from "reviewed by me" to "review pending," because I hadn't reviewed them yet (commit `9752e36`).
+- **Validation record:** [tests/](tests/) and [results/](results/). Each result file names its inputs, the commit tested and the raw output.
