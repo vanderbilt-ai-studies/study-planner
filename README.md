@@ -39,7 +39,7 @@ A study planner that tells a student **when** to do each assignment, not just wh
 
 No install or account needed. You need Python 3, which macOS already has.
 ```bash
-git clone https://github.com/alexablumenthal/study-planner.git
+git clone https://github.com/vanderbilt-ai-studies/study-planner.git
 ```
 ```bash
 cd study-planner && python3 -m http.server 8765 --directory app
