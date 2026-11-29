@@ -1,6 +1,6 @@
 // C9 brain dump cases (issue #2, stretch #5).
-// Answer keys: drafted by the agent in the style of my own notes, then REVIEWED BY ME (Alexa).
-// Review status is recorded in issue #2.
+// Answer keys: drafted by the agent (Claude) in the style of student notes.
+// Review by Alexa: PENDING. Review status is recorded in issue #2.
 //
 // Contract: BrainDump.parse(text, today) -> [{title, dueDay, estimate}]
 //   today = {year, month (1-12), date, dow (0=Sun)}
