@@ -79,11 +79,12 @@ Criteria and standards are committed **before** any results exist.
 | C9 | **Brain dump saves typing** | User value | Fields correctly extracted (title, due day, estimate) from 3 realistic dumps vs my hand-labeled answer key | ≥ 80% of fields correct | Code vs answer key labeled by me |
 | C10 | **Fast** | User value (cost/speed) | Scheduler run time on a busy week (10 tasks); my time to plan a week in the app vs on paper | Scheduler < 200 ms; app planning time less than paper planning time | Code (timer) + Person (me, timed) |
 | C11 | **Actually motivating** | User value | Do I follow more of the plan with streaks/check-offs? | *Cannot be measured in one day.* Recorded as an open question, not a pass | Person (future) |
+| C12 | **Even load** *(added after v1, issue #6)* | Expert (depletion, task-switching cost) | Peak day minutes vs mean minutes per workable day, in plans with nothing at risk | Peak ≤ max(1.5 × mean, 120 min) in ≥ 90% of such scenarios, AND `realistic_week` passes | Code |
 
 ### Test cases linked to criteria
 | Test case file | Purpose | Criteria |
 |---|---|---|
-| `tests/scenarios.js` → `realistic_week` | My actual kind of week: 6 tasks, classes and a job | C1, C2, C4, C5, C6, C7 |
+| `tests/scenarios.js` → `realistic_week` | My actual kind of week: 6 tasks, classes and a job | C1, C2, C4, C5, C6, C7, C12 |
 | `tests/scenarios.js` → `light_week` | Few tasks, lots of time | C1, C2, C4, C7 |
 | `tests/scenarios.js` → `overloaded_week` | More work than hours (must warn) | C2, C3 |
 | `tests/scenarios.js` → `due_tomorrow` | Big task due very soon | C1, C2, C3 |
@@ -108,3 +109,4 @@ Criteria and standards are committed **before** any results exist.
 |---|---|---|
 | 2026-11-29 | First version | Proposal README |
 | 2026-11-29 | C6 clarified: a task whose whole padded time is under 25 min gets one block of exactly that length. Brain dump cases moved to `tests/braindumps.js`. The "10-min break" rule is reported as info (no standard). Made **before** any results. | Writing graders, issue #2 |
+| 2026-11-29 | **Added C12 Even load.** v1 passed every criterion, but its realistic plan put ~4 h of 5 subjects on day 1 and ~1 h/day at the end. The criteria were missing balance. Added **after** seeing v1 results (Alexa's decision); v1 result kept and scored against C12 before any fix. | Issue #6, `results/*_scheduler-v1.md` |

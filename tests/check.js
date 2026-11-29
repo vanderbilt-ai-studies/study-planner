@@ -68,6 +68,17 @@ function analyze(sc, plan) {
   // C5 daily max
   var perDay = {}; blocks.forEach(function (b) { perDay[dayOf(b.start)] = (perDay[dayOf(b.start)] || 0) + b.end - b.start; });
   Object.keys(perDay).forEach(function (d) { if (perDay[d] > st.dailyMax) r.c5.push("day " + d + ": " + perDay[d] + " min"); });
+  // C12 even load (added in issue #6 after seeing v1): only for plans with nothing at risk
+  if (plan.atRisk.length === 0 && blocks.length) {
+    var lastDue = Math.max.apply(null, inp.tasks.map(function (t) { return t.due; })), workable = 0, total = 0, peak = 0;
+    for (var d2 = dayOf(inp.now); d2 <= dayOf(lastDue); d2++) {
+      var a2 = Math.max(inp.now, d2 * 1440 + inp.window.start), z2 = Math.min(lastDue, d2 * 1440 + inp.window.end);
+      if (z2 - a2 >= st.minBlock) workable++;
+    }
+    Object.keys(perDay).forEach(function (d) { total += perDay[d]; peak = Math.max(peak, perDay[d]); });
+    var mean = total / Math.max(1, workable);
+    r.c12 = { ok: peak <= Math.max(1.5 * mean, 120), peak: peak, mean: mean };
+  }
   return r;
 }
 
@@ -85,6 +96,7 @@ function runAll(fn) {
       if (sc.expectOverload && r.flagged === 0) agg.c3Bad.push(sc.name + ": overload NOT flagged");
       if (!sc.expectOverload && r.flagged > 0) agg.c3Bad.push(sc.name + ": false alarm on a feasible week");
     }
+    if (r.c12) { agg.c12N = (agg.c12N || 0) + 1; if (r.c12.ok) agg.c12Ok = (agg.c12Ok || 0) + 1; else (agg.c12Bad = agg.c12Bad || []).push(sc.name + ": peak " + r.c12.peak + " min vs mean " + r.c12.mean.toFixed(0)); if (sc.name === "realistic_week") agg.c12Real = r.c12; }
     agg.spreadElig += r.spreadElig; agg.spreadOk += r.spreadOk; agg.startFracs = agg.startFracs.concat(r.startFracs); agg.breakViol += r.breakViol;
     if (sc.name === "realistic_week") agg.realisticPlan = plan;
   });
@@ -129,6 +141,11 @@ if (!plan) {
   verdict("C7", "Starts early", pm < 0.5 && pm < bm,
     "planner median first-block position: " + pm.toFixed(3) + " of available time\n              baseline: " + bm.toFixed(3),
     "median < 0.5 (first half) and earlier than baseline");
+  var c12rate = (plan.c12Ok || 0) / (plan.c12N || 1), rr = plan.c12Real;
+  verdict("C12", "Even load (added issue #6)", c12rate >= 0.9 && !!rr && rr.ok,
+    "planner: " + (plan.c12Ok || 0) + "/" + (plan.c12N || 0) + " feasible scenarios balanced (" + pct(plan.c12Ok || 0, plan.c12N || 0) + "); realistic_week peak " + (rr ? rr.peak + " min vs mean " + rr.mean.toFixed(0) + (rr.ok ? " ok" : " NOT ok") : "n/a") + showBad(plan.c12Bad || []) +
+    "\n              baseline: " + (base.c12Ok || 0) + "/" + (base.c12N || 0) + " (" + pct(base.c12Ok || 0, base.c12N || 0) + ")",
+    "peak day <= max(1.5 x mean over workable days, 120 min) in >= 90% of feasible scenarios, and realistic_week passes");
   // C10 speed
   var t0 = Date.now(), runs = 20;
   for (var k = 0; k < runs; k++) Scheduler.schedule(JSON.parse(JSON.stringify(SPEED_SCENARIO.input)));
