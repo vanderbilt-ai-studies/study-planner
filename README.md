@@ -1,8 +1,8 @@
 # Study Planner That Actually Gets Used
 
-A study planner that tells a student **when** to do each assignment, not just when it is due, and makes finishing feel rewarding. AI 1010 final project, solo: Alexa Blumenthal.
+A study planner that tells a student **when** to do each assignment, not just when it is due, **learns how long that student's work really takes, per class**, and makes finishing feel rewarding. AI 1010 final project, solo: Alexa Blumenthal.
 
-**Latest tested version:** tag [`tested-2026-11-29b`](../../tree/tested-2026-11-29b) (commit `1272724`, full run: [result](results/2026-11-29_123027_heldout2-after-parser-v2.md)) · [SPEC.md](SPEC.md) · [results/](results/) · [tests/](tests/) · [issues](../../issues?q=is%3Aissue)
+**Latest tested version:** tag [`tested-2026-12-05`](../../tree/tested-2026-12-05) (commit `b0a35f9`, full run: [result](results/2026-12-05_153044_after-finish-fix-regression.md), browser: [result](results/2026-12-05_browser-check-learning.md)) · [SPEC.md](SPEC.md) · [results/](results/) · [tests/](tests/) · [issues](../../issues?q=is%3Aissue)
 
 ## Start here: my most important decisions
 
@@ -13,7 +13,11 @@ A study planner that tells a student **when** to do each assignment, not just wh
 | 3 | **v1 passed every test, but I rejected it** | Reading the real plan showed 4 h of 5 subjects on day 1 and ~1 h/day at the end. I added a balance criterion (C12), *admitting it came after seeing results*, and kept the v1 evidence | [#6](../../issues/6), SPEC revision log, commit `e32c217` |
 | 4 | **Stopped the fix loop with C12 still failing** instead of lowering the standard | 27% → 68% → 77% balanced; 4 of the remaining failures are forced by deadlines | [#6 comment](../../issues/6) |
 | 6 | **Didn't trust a 100% score, so I tested with my own brain dump** | Wrote my own messy dump and answer key; key committed before running. Result: 33%, so the stretch goal is recorded as not achieved | [#5](../../issues/5), [result](results/2026-11-29_120512_heldout-braindump.md) |
+| 7 | **Corrected the agent's design: a Start/Pause/Stop timer instead of typing "how long did it take"** | Less effort and more accurate, because remembered durations are biased too, the same planning fallacy this feature measures | [#9 comment](../../issues/9), SPEC 2.7, C15 |
+| 8 | **Learning v1 failed the "no harm" test, so I chose to blend learned data with the default** | Chose "blend gradually" over "wait for 5 tasks" or "record the fail". The blend strength was fixed *before* rerunning: no harm went from 1.22 ❌ to 1.10 ✅, students helped from 32/40 to 38/40 | [#9](../../issues/9), SPEC revision log |
 | 5 | **Browser test overruled passing unit tests** | Found 2 bugs (no break after a done block; plan reshuffled on reload) that break the "specific time" idea. Fixed and re-checked | [#7](../../issues/7), [browser result](results/2026-11-29_browser-check-issue7.md) |
+
+**Consult:** completed with Ryan Li; project approved. Afterwards I chose stretch S3 (learn real time) as the feature that makes it more than a scheduler ([#9](../../issues/9)).
 
 ## The ambition
 
@@ -23,14 +27,14 @@ A study planner that tells a student **when** to do each assignment, not just wh
 
 **Why it matters:** Planners list deadlines and leave the hard part (estimating time and finding it) to the student. That's where procrastination starts.
 
-**What made it a stretch:** realistic time estimates, a schedule that fits around real commitments without overlaps or missed deadlines, turning messy notes into tasks, and using motivation psychology in a way that helps follow-through.
+**What made it a stretch:** realistic time estimates that **learn from each student's own timed work**, a schedule that fits around real commitments without overlaps or missed deadlines, turning messy notes into tasks, and using motivation psychology in a way that helps follow-through.
 
 ## The opportunity, and the expertise I bring
 
 **AI:** AI coding agents (Claude Code) made it realistic for me to build and test a working app solo in a day. My job was the decisions, the standards and checking the evidence.
 
 **My expertise:** I study Human and Organizational Development (how people make decisions and why they act or don't), did research on motivation and decision making at UCLA, have a background in behavioral economics, and took psychology in high school. Each design choice comes from that:
-- **Planning fallacy** → estimates are padded (×1.25) and the padding is shown to the user.
+- **Planning fallacy** → estimates are padded, starting at ×1.25. The planner then **learns each student's own underestimation per class** from a built-in timer, and explains every number it uses.
 - **Present bias** → big tasks become small blocks that start soon, not near the deadline.
 - **Implementation intentions** → every block has an exact day and time, so the plan must stay stable (see #7).
 - **Small wins, depletion, task-switching** → check-offs, progress bars and streaks, 25–60 min blocks, a daily cap, and (after #6) an even daily load.
@@ -48,7 +52,8 @@ Then open http://localhost:8765. You can also just double-click `app/index.html`
 
 1. Type a brain dump (one item per line, e.g. `bio lab report due thurs 3h`) → **Sort it into tasks** → fill in any blanks → **add**.
 2. Or use **Add a task**. Optionally open **My schedule & settings** to add classes or a job.
-3. Check off blocks in **Today** to fill progress bars and build your streak.
+3. Give each task a **class**. In **Today**, press **▶ Start** when you begin, **⏸ Pause** for breaks, **⏹ Stop** when you're done. Check off blocks, or press **✓ Finished** on a task, to fill progress bars and build your streak.
+4. After 3 timed tasks, see **What the planner has learned about you**: each class gets its own buffer, with the reason in plain words.
 
 Run the tests (macOS): `bash tests/run.sh mylabel` writes a result file to `results/`.
 
@@ -57,10 +62,10 @@ Run the tests (macOS): `bash tests/run.sh mylabel` writes a result file to `resu
 Full criteria, standards and the seven evaluation questions are in [SPEC.md §5](SPEC.md#5-evaluation-answers-to-the-nov-19-seven-questions). Standards were committed before any results, except C12, which is labeled as added afterwards.
 
 - **Baseline:** the "night-before" approach most students use today (`tests/baseline.js`): each task's work goes in the latest free time before its deadline. It gets the same padded hours, so the comparison isolates *when* work happens.
-- **Graders:** code for C1–C10 and C12 (`tests/check.js`); a person-run browser procedure for the real page ([result](results/2026-11-29_browser-check-issue7.md)); a person for C11 (not yet done).
+- **Graders:** code for C1–C10 and C12–C15 (`tests/check.js`); **40 simulated students** with hidden per-class underestimation for C13 (baseline = fixed ×1.25); a person-run browser procedure for the real page ([result](results/2026-11-29_browser-check-issue7.md)); a person for C11 (not yet done).
 - **Many runs:** the scheduler is deterministic (no AI at run time), so variety comes from inputs: 4 hand-written weeks and 50 seeded random weeks (312 tasks).
 
-### Results (latest: [after-issue7-regression](results/2026-11-29_120050_after-issue7-regression.md), commit `43a4571`)
+### Results (latest: [after-finish-fix-regression](results/2026-12-05_153044_after-finish-fix-regression.md), commit `b0a35f9`; C1–C12 unchanged since the Nov 29 runs)
 
 | Criterion | Standard | Planner | Baseline (cramming) | |
 |---|---|---|---|---|
@@ -78,10 +83,16 @@ Full criteria, standards and the seven evaluation questions are in [SPEC.md §5]
 | C10 Scheduler speed | < 200 ms | ~0.1 ms | — | ✅ (person part not done) |
 | C11 Actually motivating | person test | not measured | — | ⏳ open |
 | **C12 Even daily load** *(added after v1)* | ≥ 90% of feasible weeks | **77.3%** | 1.9% | ❌ |
+| **C13 Learns real time** (40 simulated students) | error ≤ 75% of fixed ×1.25, better for ≥ 80%, no harm ≤ 1.15 | error 15.6% vs 22.8% (0.68), better for **38/40**, no harm **1.10** | fixed ×1.25 | ✅ (v1 failed no-harm, see [#9](../../issues/9)) |
+| C14 Explains its numbers | 100% | 8/8 | — | ✅ |
+| C15 Timer accurate | 100% | 8/8 | — | ✅ |
+| C13 real use (me, timing my own tasks) | reported, not graded (small n) | not yet done | — | ⏳ |
 
 ### Verdict
 
 **The core works and beats the way students plan today.** On every week tested, it produces a plan you could actually follow, and it warns instead of hiding work that doesn't fit. Compared with night-before cramming, it spreads big tasks over several days (96% vs 38%), keeps days under 4 hours (54/54 weeks vs 4/54), and starts work early (29% of the way to the deadline vs 94%).
+
+**The learning feature works on simulated students** and in the real page ([browser result](results/2026-12-05_browser-check-learning.md)): it cut estimate error by about a third compared with the fixed 25% buffer and helped 38 of 40 simulated students. Blending with the default protects students whose estimates are already fine. **But it has not been tested on real people yet.** The simulated students' underestimation range is an assumption (SPEC A5), and my own timed week is still to come.
 
 **How I weighed criteria that pull apart:** balancing the load (C12) made work start a bit later (C7 went from 0.09 to 0.29). I chose balance, because a 4-hour, 5-subject day is what makes people abandon a plan. C7 still passes easily.
 
@@ -89,22 +100,24 @@ Full criteria, standards and the seven evaluation questions are in [SPEC.md §5]
 - **C12 fails** (77% vs 90%). Four of the failing weeks can't pass because of their deadlines, so my standard may be too strict for very front-loaded weeks. I didn't lower it ([#6](../../issues/6)).
 - **The brain dump doesn't work reliably on real input.** It scored 100% on dumps the agent wrote, but only **33%** on a brain dump I wrote myself, with my answer key committed before the run. It misses numbered lists, two tasks on one line, typos like "todya", short forms like "tn", and "end of week." I fixed those general problems with no regressions ([#8](../../issues/8)), then wrote a **new** dump. It scored **25%**, because it brought new patterns: sentences separated by periods, "tmro", and one task spread over two days. The page makes you review every draft, so it fails safely, but this stretch goal is **not achieved**. Two lessons: a test written by the same agent that writes the code can't show the code works, and a rule-based parser patched after each failure only catches up with the last example. An AI model would likely parse better but would send what students type to an outside service. That privacy trade-off is recorded in SPEC (S2).
 - **No evidence yet that it motivates anyone (C11),** or that it's faster than paper (C10, person part). That needs real use over several days.
-- The ×1.25 buffer and 4 h cap are **assumptions**, not measured.
+- The ×1.25 *starting* buffer and 4 h cap are **assumptions**. The learned buffer replaces the ×1.25 for a student after 3 timed tasks.
 
 ## Iteration record
 1. **v1** ([result](results/2026-11-29_115323_scheduler-v1.md)): passed all tests, but the plan was front-loaded → added C12 → v1 scored 27% ([result](results/2026-11-29_115543_v1-before-fix-C12.md)).
 2. **v2** (least-loaded day): 68% ([result](results/2026-11-29_115553_v2-after-fix.md)). **v3** (leveling pass): 77%, no regressions ([result](results/2026-11-29_115634_v3-after-fix.md)). Stopped with an honest FAIL ([#6](../../issues/6)).
 3. **Browser test** found 2 page bugs → fixed → retested before and after, plus a regression run ([#7](../../issues/7)).
+5. **Learning (S3):** tests written first (C13–C15) → v1 passed C14/C15 but **failed C13's no-harm check** (1.22) → I chose to blend → v2 passes, no regressions ([v1](results/2026-12-05_152633_learning-v1.md) → [v2](results/2026-12-05_152812_learning-v2.md)). The browser test then found 2 more gaps: no way to finish a task early, and finished tasks still holding future time. Both fixed and re-checked ([#9](../../issues/9)).
 4. **Brain dump:** held-out test of mine 33% → diagnosed 5 general causes → parser v2 (no regressions) → **new** held-out test of mine 25% → stopped per the stopping rule; stretch goal recorded as not achieved ([#5](../../issues/5), [#8](../../issues/8)).
 
 ## Limits and what's unfinished
-- Stretch goals not done: AI brain-dump parsing (S2, deliberately not attempted, see boundary), learning from actual time spent (S3), Google Calendar sync (S4).
+- Stretch goals not done: AI brain-dump parsing (S2, deliberately not attempted, see boundary) and Google Calendar sync (S4). Learning from actual time (S3) **is built and tested on simulated students; real-use evidence is pending**.
+- The timer is per task, not per block, and there's no reminder if you forget to stop it.
 - Busy times can only be weekly repeats. One-off events aren't supported.
 - Checked in Chromium (desktop width) only. Not checked on a phone or in Safari.
 - Missed blocks get rescheduled automatically, but there's no "I'm behind" message yet.
 
 ## Data notice
-Everything you type is saved **only in your browser's localStorage on your device**. The page makes **no network requests**: no server, no AI service, no analytics. Clearing your browser data deletes your plan. If you run it with `python3 -m http.server`, that server runs on your own computer and only serves the files.
+Everything you type, **including your timer sessions and learned times**, is saved **only in your browser's localStorage on your device**. The page makes **no network requests**: no server, no AI service, no analytics. Clearing your browser data deletes your plan. If you run it with `python3 -m http.server`, that server runs on your own computer and only serves the files.
 
 ## Sources and credit
 | Source | Why I used it | What I checked | Status |
@@ -118,8 +131,8 @@ Everything you type is saved **only in your browser's localStorage on your devic
 No outside code libraries are used. The page is plain HTML and JavaScript.
 
 ## AI use note
-- **Tools:** Claude Code (desktop app) running Claude Opus 5.5, on 2026-11-29.
+- **Tools:** Claude Code (desktop app) running Claude Opus 5.5, on 2026-11-29 and 2026-12-05.
 - **What I asked it to do:** draft the README, SPEC and issues from my idea and answers; write the tests, baseline, scheduler, page and brain-dump parser; run tests; drive the page in a browser; and write result files.
-- **What I decided:** the project idea, the target user, the buffer, daily cap and no-AI brain dump ([#1](../../issues/1)); rejecting the passing-but-front-loaded v1 and adding C12 ([#6](../../issues/6)); stopping with C12 failing instead of lowering it.
+- **What I decided:** the project idea, the target user, the buffer, daily cap and no-AI brain dump ([#1](../../issues/1)); rejecting the passing-but-front-loaded v1 and adding C12 ([#6](../../issues/6)); stopping with C12 failing instead of lowering it; after the consult, choosing the learning feature (S3), replacing the agent's "type the time" idea with a Start/Pause/Stop timer, and choosing to blend learned data with the default ([#9](../../issues/9)).
 - **What I kept or changed:** I kept the generated code after checking it against tests and in the browser. I corrected the brain-dump answer keys' label from "reviewed by me" to "review pending," because I hadn't reviewed them yet (commit `9752e36`).
 - **Validation record:** [tests/](tests/) and [results/](results/). Each result file names its inputs, the commit tested and the raw output.
