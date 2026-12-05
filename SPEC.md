@@ -32,7 +32,7 @@ This is the working document the project runs on. Every revision is listed in th
    - if a task cannot fit, it is **flagged as at risk with the number of minutes that did not fit**. It is never silently dropped.
 5. **Do the work**: a "Today" view shows today's blocks. Checking off a block updates that task's progress bar. Completing all blocks completes the task.
 6. **Streak**: the number of consecutive days (ending today, or yesterday if nothing is done yet today) on which at least one block was checked off.
-7. **Learn real time** *(added 2026-12-05, issue #9, stretch S3)*: each task has an optional **class**. When all of a task's blocks are checked, the page asks "How long did it really take?" (hours; skipping is allowed) and saves {class, estimate, actual}. The buffer for a new task is the **median** of actual ÷ estimate over the last 5 finished tasks **in the same class** if there are at least 3; otherwise over the last 5 in **any** class if there are at least 3; otherwise the default ×1.25. It is clamped to ×1.0–×2.5. Each task shows a plain-language reason (e.g. "×1.6: your last 4 bio tasks took 1.6× your estimate").
+7. **Learn real time** *(added 2026-12-05, issue #9, stretch S3)*: each task has an optional **class**. Each block in Today has a **timer: Start / Pause / Stop** *(Alexa's design, #9 comment)*. The real time for a task is the sum of its timed sessions; timer state is saved with timestamps, so it survives a reload. When all of a task's blocks are checked, it saves {class, estimate, actual}. If the task was never timed, the page asks for hours as a fallback (skipping is allowed). The buffer for a new task is the **median** of actual ÷ estimate over the last 5 finished tasks **in the same class** if there are at least 3; otherwise over the last 5 in **any** class if there are at least 3; otherwise the default ×1.25. It is clamped to ×1.0–×2.5. Each task shows a plain-language reason (e.g. "×1.6: your last 4 bio tasks took 1.6× your estimate").
 
 ## 3. Inputs, sources, assumptions, environment
 
@@ -84,6 +84,7 @@ Criteria and standards are committed **before** any results exist.
 | C12 | **Even load** *(added after v1, issue #6)* | Expert (depletion, task-switching cost) | Peak day minutes vs mean minutes per workable day, in plans with nothing at risk | Peak ≤ max(1.5 × mean, 120 min) in ≥ 90% of such scenarios, AND `realistic_week` passes | Code |
 | C13 | **Learns real time** *(added before results, issue #9)* | Expert (planning fallacy, Buehler et al. 1994) + user value (plans that fit *me*) | Mean absolute % error of padded estimate vs actual time, tasks 6–20, on 40 seeded simulated students; baseline = fixed ×1.25 | Learned error ≤ 75% of fixed error (pooled) AND lower for ≥ 80% of students; no harm: for students whose true bias = ×1.25, learned error ≤ 1.15× fixed | Code |
 | C14 | **Explainable** *(issue #9)* | User value (trust; Alexa must be able to explain it) | Reason text vs the buffer actually used | 100% of unit cases state the buffer used, the number of tasks, and the class (or "all classes" / "default") | Code |
+| C15 | **Timer accurate** *(issue #9, Alexa's timer design)* | The thing itself (learning depends on it) | Minutes from scripted start/pause/resume/stop event lists | 100% of cases correct, including several sessions, pause without stop, a still-running timer, and duplicate presses | Code |
 
 ### Test cases linked to criteria
 | Test case file | Purpose | Criteria |
@@ -95,7 +96,7 @@ Criteria and standards are committed **before** any results exist.
 | `tests/scenarios.js` → `random_*` (50 seeded random weeks) | Stress test, many runs | C1, C2, C5, C6 |
 | `tests/streak_cases.js` | Scripted check-off histories | C8 |
 | `tests/braindumps.js` (3 dumps + answer keys) | Realistic brain dumps | C9 |
-| `tests/learning_cases.js` (40 simulated students, 5 "no harm" students, explanation cases) | Learned buffer vs fixed ×1.25 | C13, C14 |
+| `tests/learning_cases.js` (40 simulated students, 5 "no harm" students, explanation cases, timer cases) | Learned buffer vs fixed ×1.25; timer math | C13, C14, C15 |
 | Alexa's real logged tasks (week of Dec 5) | Real-use evidence | C13 (person, reported only) |
 
 **About repeated runs:** the scheduler does not call an AI model at run time; it is deterministic. Variation therefore comes from inputs, so each criterion is checked across many scenarios (4 hand-written + 50 seeded random weeks) instead of rerunning one input.
@@ -120,3 +121,4 @@ Criteria and standards are committed **before** any results exist.
 | 2026-11-29 | A1 now cites a checked source (Buehler, Griffin & Ross 1994) for the *direction* of the buffer; its *size* (×1.25) is still labeled an assumption. | Alexa's source check (README Sources) |
 | 2026-11-29 | Implementation-intentions design choice now cites a checked source (Gollwitzer 1999). Noted gap: the research is about self-made plans, while the app assigns times, so the effect is uncertain (folded into C11). | Alexa's source check (README Sources) |
 | 2026-12-05 | Added behavior 2.7 (learn real time per class), criteria C13 and C14, assumption A5, and new test cases. Standards committed **before** any code or results. | Consult with Ryan Li (project approved; Alexa chose stretch S3 as the depth feature), issue #9 |
+| 2026-12-05 | 2.7 changed from typing the real time to a **Start/Pause/Stop timer**; added C15. Before any code. | Alexa's correction, issue #9 comment |

@@ -207,4 +207,50 @@ if (typeof HELDOUT_DUMPS !== "undefined") {
   });
 }
 
+// ---------- C13 / C14 / C15 learning + timer (issue #9) ----------
+if (typeof SIM_STUDENTS !== "undefined") {
+  out("\n=== C13-C15 learn real time ===");
+  if (typeof Learning === "undefined") {
+    ["C13", "C14"].forEach(function (c) { verdict(c, "(learning)", null, "no Learning object in app/learning.js", "see SPEC"); });
+  } else {
+    function simErr(st, learned) {
+      var hist = [], errs = [];
+      st.tasks.forEach(function (t, i) {
+        var b = learned ? Learning.bufferFor(hist, t.cls, 1.25).buffer : 1.25;
+        if (i >= 5) errs.push(Math.abs(t.estimate * b - t.actual) / t.actual);
+        hist.push({ cls: t.cls, estimate: t.estimate, actual: t.actual });
+      });
+      return errs.reduce(function (a, b) { return a + b; }, 0) / errs.length;
+    }
+    var fSum = 0, lSum = 0, better = 0;
+    SIM_STUDENTS.forEach(function (st) { var f = simErr(st, false), l = simErr(st, true); fSum += f; lSum += l; if (l < f) better++; });
+    var nhF = 0, nhL = 0;
+    NOHARM_STUDENTS.forEach(function (st) { nhF += simErr(st, false); nhL += simErr(st, true); });
+    var ratio = lSum / fSum, nhRatio = nhL / nhF;
+    verdict("C13", "Learns real time", ratio <= 0.75 && better >= 0.8 * SIM_STUDENTS.length && nhRatio <= 1.15,
+      "simulated students (n=" + SIM_STUDENTS.length + "): mean error learned " + (100 * lSum / SIM_STUDENTS.length).toFixed(1) + "% vs fixed x1.25 " + (100 * fSum / SIM_STUDENTS.length).toFixed(1) + "% (ratio " + ratio.toFixed(2) + "); learned better for " + better + "/" + SIM_STUDENTS.length +
+      "\n              no-harm students (true bias x1.25, n=" + NOHARM_STUDENTS.length + "): learned " + (100 * nhL / NOHARM_STUDENTS.length).toFixed(1) + "% vs fixed " + (100 * nhF / NOHARM_STUDENTS.length).toFixed(1) + "% (ratio " + nhRatio.toFixed(2) + ")",
+      "ratio <= 0.75 AND better for >= 80% of students AND no-harm ratio <= 1.15");
+    var bad14 = [], n14 = 0;
+    BUFFER_CASES.forEach(function (c) {
+      n14++;
+      var r = Learning.bufferFor(c.history, c.cls, 1.25), e = c.expect;
+      if (r.buffer !== e.buffer || r.source !== e.source || r.n !== e.n) { bad14.push("'" + c.name + "': got " + JSON.stringify(r) + ", expected " + JSON.stringify(e)); return; }
+      var txt = Learning.explain(r), num = String(Math.round(e.buffer * 100) / 100);
+      var who = e.source === "class" ? c.cls : (e.source === "all" ? "all classes" : "default");
+      if (txt.indexOf(num) < 0 || txt.toLowerCase().indexOf(who) < 0 || (e.source !== "default" && txt.indexOf(String(e.n)) < 0)) bad14.push("'" + c.name + "' explanation missing parts: " + txt);
+    });
+    verdict("C14", "Explainable (and buffer rule correct)", bad14.length === 0, (n14 - bad14.length) + "/" + n14 + " cases" + showBad(bad14), "100% of cases");
+  }
+  if (typeof Timer === "undefined") verdict("C15", "Timer accurate", null, "no Timer object in app/", "100% of cases");
+  else {
+    var bad15 = [];
+    TIMER_CASES.forEach(function (c) {
+      var m = Timer.elapsedMinutes(c.events, c.now), r = Timer.isRunning(c.events);
+      if (m !== c.expect || r !== c.running) bad15.push("'" + c.name + "': got " + m + " min, running " + r + "; expected " + c.expect + ", " + c.running);
+    });
+    verdict("C15", "Timer accurate", bad15.length === 0, (TIMER_CASES.length - bad15.length) + "/" + TIMER_CASES.length + " cases" + showBad(bad15), "100% of cases");
+  }
+}
+
 out("\n=== SUMMARY ===\n" + SUMMARY.join("\n"));
