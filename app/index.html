@@ -42,6 +42,8 @@
   .blk { font-size:12px; background:var(--block); color:var(--block-ink); border-radius:6px; padding:3px 5px; margin-bottom:4px; }
   .blk.done { background:var(--done); color:var(--accent); }
   .draft { display:grid; grid-template-columns: 1fr 110px 70px auto; gap:6px; margin-top:6px; align-items:center; }
+  .tbtn { padding:2px 8px; margin:0 0 0 4px; font-size:12px; }
+  .timer { margin-left:auto; display:flex; align-items:center; gap:2px; font-size:12px; white-space:nowrap; }
   .cheer { position:fixed; left:50%; bottom:30px; transform:translateX(-50%); background:var(--accent); color:#fff; padding:10px 18px; border-radius:999px; font-weight:600; opacity:0; transition:opacity .3s; pointer-events:none; }
   .cheer.show { opacity:1; }
   details summary { cursor:pointer; color:var(--muted); font-size:14px; }
@@ -64,6 +66,7 @@
     <section style="margin-top:16px">
       <h2>Add a task</h2>
       <label>Task</label><input id="t-title" placeholder="Bio lab report">
+      <label>Class (so the planner can learn your time per class)</label><input id="t-class" placeholder="Bio">
       <div class="row">
         <div><label>Due</label><input id="t-due" type="datetime-local"></div>
         <div><label>Your estimate (hours)</label><input id="t-est" type="number" min="0.1" step="0.25" value="1"></div>
@@ -109,6 +112,11 @@
       <h2>Tasks</h2>
       <ul id="tasks"></ul>
     </section>
+    <section style="margin-top:16px">
+      <h2>What the planner has learned about you</h2>
+      <p class="meta" style="margin-top:0">Press ▶ Start when you begin a block, ⏸ Pause for breaks, ⏹ Stop when you're done. Each finished task teaches the planner how long your work <i>really</i> takes, per class.</p>
+      <ul id="learned"></ul>
+    </section>
   </div>
 </main>
 <p class="notice"><b>Your data:</b> everything you type stays in this browser (localStorage) on this device. This page sends nothing to any server or AI service. Clearing your browser data deletes your plan.</p>
@@ -117,11 +125,13 @@
 <script src="scheduler.js"></script>
 <script src="progress.js"></script>
 <script src="braindump.js"></script>
+<script src="learning.js"></script>
 <script>
 (function () {
   var KEY = "study-planner-v1";
   var DAY = 86400000;
   var state = load();
+  state.history = state.history || []; state.timers = state.timers || {};
 
   function load() {
     var s = null;
@@ -136,6 +146,10 @@
   function fmtTime(ms) { return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function taskById(id) { return state.tasks.filter(function (t) { return t.id === id; })[0]; }
+  function norm(c) { return String(c || "").trim().toLowerCase(); }
+  // #9: learned buffer per class (falls back to the settings buffer).
+  function learnedFor(t) { return Learning.bufferFor(state.history, norm(t.cls), +state.settings.buffer); }
+  function timedMin(taskId) { return Timer.elapsedMinutes(state.timers[taskId] || [], Date.now()); }
 
   // ---- planning: convert to the scheduler's minute timeline ----
   function replan() {
@@ -155,7 +169,8 @@
     var s = state.settings;
     var tasks = state.tasks.filter(function (t) { return !t.complete && t.due > now.getTime(); }).map(function (t) {
       var doneMin = keep.filter(function (b) { return b.taskId === t.id; }).reduce(function (x, b) { return x + (b.end - b.start) / 60000; }, 0);
-      return { id: t.id, title: t.title, due: toMin(t.due), estimate: Math.max(0, t.estimate - doneMin / s.buffer) };
+      var buf = learnedFor(t).buffer;
+      return { id: t.id, title: t.title, due: toMin(t.due), estimate: Math.max(0, t.estimate - doneMin / buf), buffer: buf };
     }).filter(function (t) { return t.estimate > 0; });
     var res = Scheduler.schedule({
       now: toMin(now.getTime()), window: { start: hm(s.ws), end: hm(s.we) }, busy: busy, tasks: tasks,
@@ -178,7 +193,11 @@
     document.getElementById("today-h").textContent = "Today · " + doneToday + "/" + todays.length + " blocks done";
     document.getElementById("today").innerHTML = todays.length ? todays.map(function (b) {
       var t = taskById(b.taskId) || { title: "(deleted)" };
-      return '<li class="' + (b.done ? "done" : "") + '"><input type="checkbox" data-b="' + b.id + '"' + (b.done ? " checked" : "") + '><span><b>' + fmtTime(b.start) + "–" + fmtTime(b.end) + "</b> " + esc(t.title) + "</span></li>";
+      var ev = state.timers[b.taskId] || [], run = Timer.isRunning(ev), tm = timedMin(b.taskId), ctl = "";
+      if (!b.done && t.id) ctl = '<span class="timer">' + (tm || run ? (run ? "⏱ " : "") + tm + " min" : "") +
+        (run ? '<button class="tbtn" data-timer="pause" data-task="' + b.taskId + '">⏸ Pause</button><button class="tbtn" data-timer="stop" data-task="' + b.taskId + '">⏹ Stop</button>'
+             : '<button class="tbtn" data-timer="start" data-task="' + b.taskId + '">▶ Start</button>') + "</span>";
+      return '<li class="' + (b.done ? "done" : "") + '"><input type="checkbox" data-b="' + b.id + '"' + (b.done ? " checked" : "") + '><span><b>' + fmtTime(b.start) + "–" + fmtTime(b.end) + "</b> " + esc(t.title) + "</span>" + ctl + "</li>";
     }).join("") : '<li class="meta" style="background:none">No blocks today. Add a task to get a plan.</li>';
 
     // Week
@@ -199,12 +218,24 @@
     document.getElementById("tasks").innerHTML = state.tasks.length ? state.tasks.slice().sort(function (a, b) { return a.due - b.due; }).map(function (t) {
       var bl = state.blocks.filter(function (b) { return b.taskId === t.id; }), done = {};
       bl.forEach(function (b) { if (b.done) done[b.id] = true; });
+      var lr = t.complete && t.usedBuffer ? t.usedBuffer : learnedFor(t), tmn = timedMin(t.id);
       var p = t.complete ? 100 : Progress.taskProgress(bl.map(function (b) { return { id: b.id, start: b.start / 60000, end: b.end / 60000 }; }), done);
       return '<li class="task"><div class="top"><span>' + (t.complete ? "✅ " : "") + "<b>" + esc(t.title) + '</b></span><button class="small ghost" data-del="' + t.id + '">remove</button></div>' +
         '<div class="meta">due ' + new Date(t.due).toLocaleString([], { weekday: "short", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) +
-        " · your estimate " + (t.estimate / 60).toFixed(2).replace(/\.?0+$/, "") + "h · planned with buffer " + Math.round(Scheduler.paddedMinutes(t.estimate, state.settings.buffer)) + " min · " + p + "%</div>" +
+        " · your estimate " + (t.estimate / 60).toFixed(2).replace(/\.?0+$/, "") + "h · planned " + Math.round(Scheduler.paddedMinutes(t.estimate, lr.buffer)) + " min" + (tmn ? " · timed " + tmn + " min" : "") + " · " + p + "%</div>" +
+        '<div class="meta">' + (t.cls ? esc(t.cls) + " · " : "") + esc(Learning.explain(lr)) + "</div>" +
         '<div class="bar"><i style="width:' + p + '%"></i></div></li>';
     }).join("") : '<li class="meta">No tasks yet.</li>';
+
+    // What the planner has learned (#9)
+    var classes = {};
+    state.history.forEach(function (h) { classes[h.cls || ""] = (classes[h.cls || ""] || 0) + 1; });
+    var keys = Object.keys(classes);
+    document.getElementById("learned").innerHTML = state.history.length ? keys.map(function (c) {
+      var r = Learning.bufferFor(state.history, c, +state.settings.buffer);
+      return '<li class="task"><b>' + esc(c || "(no class)") + "</b> · " + classes[c] + " timed task" + (classes[c] > 1 ? "s" : "") + '<div class="meta">' + esc(Learning.explain(r)) + "</div></li>";
+    }).join("") + '<li class="meta" style="padding-top:8px">Last tasks: ' + state.history.slice(-5).map(function (h) { return esc(h.title || h.cls || "task") + " " + Math.round(h.estimate) + "→" + Math.round(h.actual) + " min"; }).join(" · ") + "</li>"
+      : '<li class="meta">Nothing yet. Time at least 3 tasks and the planner starts adjusting to you.</li>';
 
     // Busy list
     var names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -213,6 +244,18 @@
     }).join("");
   }
 
+  // #9: when a task is finished, save real time (timer, or typed fallback) for learning.
+  function finishTask(t) {
+    var ev = state.timers[t.id] || [];
+    if (Timer.isRunning(ev)) ev.push({ type: "stop", t: Date.now() });
+    t.usedBuffer = learnedFor(t);
+    var actual = Timer.elapsedMinutes(ev, Date.now());
+    if (!actual) {
+      var typed = prompt("You didn't time \"" + t.title + "\". How many hours did it really take? (leave empty to skip)");
+      actual = typed ? Math.round(parseFloat(typed) * 60) : 0;
+    }
+    if (actual > 0) state.history.push({ taskId: t.id, title: t.title, cls: norm(t.cls), estimate: t.estimate, actual: actual });
+  }
   function cheer(msg) { var c = document.getElementById("cheer"); c.textContent = msg; c.classList.add("show"); setTimeout(function () { c.classList.remove("show"); }, 1800); }
 
   // ---- events ----
@@ -225,10 +268,11 @@
       if (state.checkDays.indexOf(today) < 0) state.checkDays.push(today);
       var rest = state.blocks.filter(function (x) { return x.taskId === b.taskId && !x.done; });
       var t = taskById(b.taskId);
-      if (!rest.length && t) { t.complete = true; cheer("🎉 " + t.title + " finished!"); }
+      if (!rest.length && t) { t.complete = true; finishTask(t); cheer("🎉 " + t.title + " finished!"); }
       else cheer(["Nice, one block down!", "Keep it going 💪", "Small wins add up ✨"][Math.floor(Math.random() * 3)]);
     } else {
-      var t2 = taskById(b.taskId); if (t2) t2.complete = false;
+      var t2 = taskById(b.taskId);
+      if (t2 && t2.complete) { t2.complete = false; state.history = state.history.filter(function (h) { return h.taskId !== t2.id; }); }
       if (!state.blocks.some(function (x) { return x.done && dayIndex(x.start) === today; })) state.checkDays = state.checkDays.filter(function (d) { return d !== today; });
     }
     save(); render();
@@ -238,11 +282,17 @@
     if (del) { state.tasks = state.tasks.filter(function (t) { return t.id !== del; }); state.blocks = state.blocks.filter(function (b) { return b.taskId !== del; }); replan(); }
     if (busy) { state.busy = state.busy.filter(function (b) { return b.id !== busy; }); replan(); }
     if (da !== null && da !== undefined && e.target.id !== "parse") addDraft(+da);
+    var tact = e.target.getAttribute("data-timer"), tid = e.target.getAttribute("data-task");
+    if (tact && tid) {
+      (state.timers[tid] = state.timers[tid] || []).push({ type: tact, t: Date.now() });
+      if (tact === "start") cheer("⏱ Timer started. You've got this!");
+      save(); render();
+    }
   });
   document.getElementById("add").onclick = function () {
     var title = document.getElementById("t-title").value.trim(), due = document.getElementById("t-due").value, est = parseFloat(document.getElementById("t-est").value);
     if (!title || !due || !(est > 0)) { alert("Please fill in the task, due date and estimate."); return; }
-    state.tasks.push({ id: uid(), title: title, due: new Date(due).getTime(), estimate: Math.round(est * 60) });
+    state.tasks.push({ id: uid(), title: title, cls: document.getElementById("t-class").value.trim(), due: new Date(due).getTime(), estimate: Math.round(est * 60) });
     document.getElementById("t-title").value = ""; replan();
   };
   document.getElementById("b-add").onclick = function () {
@@ -284,6 +334,8 @@
   // unchecked block was missed (already started), so missed work is rescheduled.
   var missed = state.blocks.some(function (b) { return !b.done && b.start < Date.now(); });
   if (missed || !state.blocks.length) replan(); else render();
+  // Keep running timers' minutes fresh.
+  setInterval(function () { if (Object.keys(state.timers).some(function (k) { return Timer.isRunning(state.timers[k]); })) render(); }, 30000);
 })();
 </script>
 </body>

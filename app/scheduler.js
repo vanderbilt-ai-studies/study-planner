@@ -48,7 +48,8 @@ var Scheduler = (function () {
 
     var tasks = input.tasks.slice().sort(function (a, b) { return a.due - b.due; }); // earliest deadline first
     tasks.forEach(function (task) {
-      var need = paddedMinutes(task.estimate, s.buffer), remaining = need, perDay = {};
+      // #9: a task may carry its own learned buffer; otherwise the global one (unchanged default behavior).
+      var need = paddedMinutes(task.estimate, task.buffer || s.buffer), remaining = need, perDay = {};
       var firstDay = dayOf(input.now), lastDay = dayOf(task.due);
       // Pass 1: even blocks, spread one-per-day round robin.
       // v2 (issue #6): among those, prefer the LEAST-LOADED day (tie -> earliest),
