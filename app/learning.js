@@ -20,7 +20,7 @@ var Timer = (function () {
 
 // Learning: personal planning-fallacy buffer per class.
 var Learning = (function () {
-  var MIN_TASKS = 3, WINDOW = 5, LOW = 1.0, HIGH = 2.5;
+  var MIN_TASKS = 3, WINDOW = 5, LOW = 1.0, HIGH = 2.5, PRIOR = 3;
 
   function median(a) {
     var s = a.slice().sort(function (x, y) { return x - y; }), m = Math.floor(s.length / 2);
@@ -36,15 +36,19 @@ var Learning = (function () {
     if (cls && mine.length >= MIN_TASKS) { used = ratios(mine); source = "class"; }
     else if (valid.length >= MIN_TASKS) { used = ratios(valid); source = "all"; }
     else return { buffer: defaultBuffer, source: "default", n: 0, cls: cls || "" };
-    var b = Math.min(HIGH, Math.max(LOW, median(used)));
-    return { buffer: Math.round(b * 100) / 100, source: source, n: used.length, cls: cls || "" };
+    // v2 (Alexa's decision, #9): blend with the default, which counts as PRIOR tasks.
+    // "The more you time, the more it trusts your data."
+    var med = median(used), n = used.length;
+    var b = Math.min(HIGH, Math.max(LOW, (n * med + PRIOR * defaultBuffer) / (n + PRIOR)));
+    return { buffer: round2(b), source: source, n: n, cls: cls || "", median: round2(med) };
   }
 
-  function fmt(b) { return String(Math.round(b * 100) / 100); }
+  function round2(x) { return Math.round((x + 1e-9) * 100) / 100; }
+  function fmt(b) { return String(round2(b)); }
 
   function explain(r) {
-    if (r.source === "class") return "×" + fmt(r.buffer) + ": your last " + r.n + " " + r.cls + " tasks took about " + fmt(r.buffer) + "× your estimate (middle value)";
-    if (r.source === "all") return "×" + fmt(r.buffer) + ": based on your last " + r.n + " tasks across all classes (not enough " + (r.cls || "unlabeled") + " tasks timed yet)";
+    if (r.source === "class") return "×" + fmt(r.buffer) + ": your last " + r.n + " " + r.cls + " tasks took about " + fmt(r.median) + "× your estimate; blended with the ×1.25 start (trusts you more as you time more)";
+    if (r.source === "all") return "×" + fmt(r.buffer) + ": your last " + r.n + " tasks across all classes took about " + fmt(r.median) + "× your estimate (not enough " + (r.cls || "unlabeled") + " tasks timed yet); blended with the ×1.25 start";
     return "×" + fmt(r.buffer) + ": default starting buffer (time at least 3 tasks so the planner can learn yours)";
   }
 
