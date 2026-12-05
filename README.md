@@ -17,7 +17,7 @@ A study planner that tells a student **when** to do each assignment, not just wh
 | 8 | **Learning v1 failed the "no harm" test, so I chose to blend learned data with the default** | Chose "blend gradually" over "wait for 5 tasks" or "record the fail". The blend strength was fixed *before* rerunning: no harm went from 1.22 ❌ to 1.10 ✅, students helped from 32/40 to 38/40 | [#9](../../issues/9), SPEC revision log |
 | 5 | **Browser test overruled passing unit tests** | Found 2 bugs (no break after a done block; plan reshuffled on reload) that break the "specific time" idea. Fixed and re-checked | [#7](../../issues/7), [browser result](results/2026-11-29_browser-check-issue7.md) |
 
-**Consult:** completed with Ryan Li; project approved. Afterwards I chose stretch S3 (learn real time) as the feature that makes it more than a scheduler ([#9](../../issues/9)).
+**Consult (Ryan Li):** Ryan's first reaction was that the project was **too simple**, just a scheduler. I argued that students usually have **nothing that tells them how long an assignment will take**, that psychology (the planning fallacy) is central to that problem, and that the motivation features add a second layer. He agreed that this makes it complex enough and **approved** it. Following that discussion, I made time estimation the center of the project: the planner now **learns each student's real time per class** (stretch S3, [#9](../../issues/9)).
 
 ## The ambition
 
