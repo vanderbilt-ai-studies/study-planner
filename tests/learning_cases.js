@@ -4,9 +4,12 @@
 //   Learning.bufferFor(history, cls, defaultBuffer) -> {buffer, source, n, cls}
 //     history: [{cls, estimate, actual}] oldest first (minutes)
 //     source: "class" | "all" | "default"; n = number of tasks the median used
-//     buffer = median(actual/estimate) of last 5 in same class if >= 3 there,
-//              else of last 5 overall if >= 3, else defaultBuffer;
-//              clamped to [1.0, 2.5]; rounded to 2 decimals.
+//     m = median(actual/estimate) of last 5 in same class if >= 3 there,
+//         else of last 5 overall if >= 3; if neither, buffer = defaultBuffer.
+//     v2 (Alexa's decision, #9): buffer = (n*m + 3*defaultBuffer) / (n + 3)
+//         -- the default counts as 3 tasks; then clamped to [1.0, 2.5],
+//         rounded to 2 decimals. Expected values below were recomputed by hand
+//         (independent Python check) for this rule; the C13 standard is unchanged.
 //   Learning.explain(result) -> string that contains the buffer (2 decimals,
 //     trailing zeros trimmed, e.g. "1.6"), n (when not default), and the class
 //     name, or "all classes", or "default".
@@ -16,12 +19,12 @@ function H(cls, ratios) { return ratios.map(function (r) { return { cls: cls, es
 var BUFFER_CASES = [
   { name: "no history -> default", history: [], cls: "bio", expect: { buffer: 1.25, source: "default", n: 0 } },
   { name: "only 2 tasks -> default", history: H("bio", [2, 2]), cls: "bio", expect: { buffer: 1.25, source: "default", n: 0 } },
-  { name: "3 bio tasks -> class median", history: H("bio", [1.5, 1.6, 1.7]), cls: "bio", expect: { buffer: 1.6, source: "class", n: 3 } },
-  { name: "1 bio + 3 econ -> all-classes median", history: H("econ", [1.1, 1.2, 1.0]).concat(H("bio", [2.0])), cls: "bio", expect: { buffer: 1.15, source: "all", n: 4 } },
-  { name: "clamped high", history: H("hod", [3, 3.5, 4]), cls: "hod", expect: { buffer: 2.5, source: "class", n: 3 } },
+  { name: "3 bio tasks -> class median", history: H("bio", [1.5, 1.6, 1.7]), cls: "bio", expect: { buffer: 1.43, source: "class", n: 3 } },
+  { name: "1 bio + 3 econ -> all-classes median", history: H("econ", [1.1, 1.2, 1.0]).concat(H("bio", [2.0])), cls: "bio", expect: { buffer: 1.19, source: "all", n: 4 } },
+  { name: "high (blend keeps it under the 2.5 cap)", history: H("hod", [3, 3.5, 4]), cls: "hod", expect: { buffer: 2.38, source: "class", n: 3 } },
   { name: "clamped low", history: H("hod", [0.5, 0.6, 0.7]), cls: "hod", expect: { buffer: 1.0, source: "class", n: 3 } },
-  { name: "only last 5 count", history: H("bio", [3, 3, 3, 1.2, 1.2, 1.2, 1.2, 1.2]), cls: "bio", expect: { buffer: 1.2, source: "class", n: 5 } },
-  { name: "one outlier ignored by median", history: H("bio", [1.3, 1.3, 5, 1.3, 1.3]), cls: "bio", expect: { buffer: 1.3, source: "class", n: 5 } }
+  { name: "only last 5 count", history: H("bio", [3, 3, 3, 1.2, 1.2, 1.2, 1.2, 1.2]), cls: "bio", expect: { buffer: 1.22, source: "class", n: 5 } },
+  { name: "one outlier ignored by median", history: H("bio", [1.3, 1.3, 5, 1.3, 1.3]), cls: "bio", expect: { buffer: 1.28, source: "class", n: 5 } }
 ];
 
 // Simulated students for C13. Each has a hidden underestimation per class
