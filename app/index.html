@@ -220,7 +220,7 @@
       bl.forEach(function (b) { if (b.done) done[b.id] = true; });
       var lr = t.complete && t.usedBuffer ? t.usedBuffer : learnedFor(t), tmn = timedMin(t.id);
       var p = t.complete ? 100 : Progress.taskProgress(bl.map(function (b) { return { id: b.id, start: b.start / 60000, end: b.end / 60000 }; }), done);
-      return '<li class="task"><div class="top"><span>' + (t.complete ? "✅ " : "") + "<b>" + esc(t.title) + '</b></span><button class="small ghost" data-del="' + t.id + '">remove</button></div>' +
+      return '<li class="task"><div class="top"><span>' + (t.complete ? "✅ " : "") + "<b>" + esc(t.title) + '</b></span><span>' + (t.complete ? "" : '<button class="small" data-finish="' + t.id + '">✓ Finished</button> ') + '<button class="small ghost" data-del="' + t.id + '">remove</button></span></div>' +
         '<div class="meta">due ' + new Date(t.due).toLocaleString([], { weekday: "short", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) +
         " · your estimate " + (t.estimate / 60).toFixed(2).replace(/\.?0+$/, "") + "h · planned " + Math.round(Scheduler.paddedMinutes(t.estimate, lr.buffer)) + " min" + (tmn ? " · timed " + tmn + " min" : "") + " · " + p + "%</div>" +
         '<div class="meta">' + (t.cls ? esc(t.cls) + " · " : "") + esc(Learning.explain(lr)) + "</div>" +
@@ -282,6 +282,18 @@
     if (del) { state.tasks = state.tasks.filter(function (t) { return t.id !== del; }); state.blocks = state.blocks.filter(function (b) { return b.taskId !== del; }); replan(); }
     if (busy) { state.busy = state.busy.filter(function (b) { return b.id !== busy; }); replan(); }
     if (da !== null && da !== undefined && e.target.id !== "parse") addDraft(+da);
+    // Finish a whole task early (found in browser test, #9): checks all its blocks.
+    var fin = e.target.getAttribute("data-finish");
+    if (fin) {
+      var ft = taskById(fin), today = dayIndex(Date.now());
+      if (ft && !ft.complete) {
+        // Finishing early frees the time: drop this task's unchecked blocks instead of marking them done.
+        state.blocks = state.blocks.filter(function (x) { return x.taskId !== fin || x.done; });
+        if (state.checkDays.indexOf(today) < 0) state.checkDays.push(today);
+        ft.complete = true; finishTask(ft); cheer("🎉 " + ft.title + " finished!");
+        replan();
+      }
+    }
     var tact = e.target.getAttribute("data-timer"), tid = e.target.getAttribute("data-task");
     if (tact && tid) {
       (state.timers[tid] = state.timers[tid] || []).push({ type: tact, t: Date.now() });
