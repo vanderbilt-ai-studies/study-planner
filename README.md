@@ -15,6 +15,7 @@ A study planner that tells a student **when** to do each assignment, not just wh
 | 6 | **Didn't trust a 100% score, so I tested with my own brain dump** | Wrote my own messy dump and answer key; key committed before running. Result: 33%, so the stretch goal is recorded as not achieved | [#5](../../issues/5), [result](results/2026-11-29_120512_heldout-braindump.md) |
 | 7 | **Corrected the agent's design: a Start/Pause/Stop timer instead of typing "how long did it take"** | Less effort and more accurate, because remembered durations are biased too, the same planning fallacy this feature measures | [#9 comment](../../issues/9), SPEC 2.7, C15 |
 | 8 | **Learning v1 failed the "no harm" test, so I chose to blend learned data with the default** | Chose "blend gradually" over "wait for 5 tasks" or "record the fail". The blend strength was fixed *before* rerunning: no harm went from 1.22 ❌ to 1.10 ✅, students helped from 32/40 to 38/40 | [#9](../../issues/9), SPEC revision log |
+| 9 | **Using my own app showed studying needs a different mode** | Real use on 12/5: "study for physics each day" got 2250 min planned (30 h × 1.25) and a 1290-min warning. Studying has no fixed length, so I split tasks into **assignments** (estimate + learned time) and **study for a test** (minutes every day until the test). I chose minutes per day, and that study time does **not** change the learned buffer. Added a "did you mean minutes?" guard. Test case expectation corrected once (it was impossible under the 4 h cap), recorded in the file | [#10](../../issues/10), SPEC 2.8, C16, [browser check](results/2026-12-05_browser-check-study-mode.md) |
 | 5 | **Browser test overruled passing unit tests** | Found 2 bugs (no break after a done block; plan reshuffled on reload) that break the "specific time" idea. Fixed and re-checked | [#7](../../issues/7), [browser result](results/2026-11-29_browser-check-issue7.md) |
 
 **Consult (Ryan Li):** Ryan's first reaction was that the project was **too simple**, just a scheduler. I argued that students usually have **nothing that tells them how long an assignment will take**, that psychology (the planning fallacy) is central to that problem, and that the motivation features add a second layer. He agreed that this makes it complex enough and **approved** it. Following that discussion, I made time estimation the center of the project: the planner now **learns each student's real time per class** (stretch S3, [#9](../../issues/9)).
@@ -86,6 +87,7 @@ Full criteria, standards and the seven evaluation questions are in [SPEC.md §5]
 | **C13 Learns real time** (40 simulated students) | error ≤ 75% of fixed ×1.25, better for ≥ 80%, no harm ≤ 1.15 | error 15.6% vs 22.8% (0.68), better for **38/40**, no harm **1.10** | fixed ×1.25 | ✅ (v1 failed no-harm, see [#9](../../issues/9)) |
 | C14 Explains its numbers | 100% | 8/8 | — | ✅ |
 | C15 Timer accurate | 100% | 8/8 | — | ✅ |
+| C16 Study mode | 100% | 7/7 study scenarios (13 tasks), 2/2 history cases | — | ✅ |
 | C13 real use (me, timing my own tasks) | reported, not graded (small n) | not yet done | — | ⏳ |
 
 ### Verdict

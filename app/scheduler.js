@@ -3,7 +3,7 @@
 //
 // schedule(input) -> { blocks: [{taskId, start, end}], atRisk: [{taskId, shortfall}] }
 // input = { now, window: {start, end} (minutes of day), busy: [{start, end}],
-//           tasks: [{id, title, due, estimate}],
+//           tasks: [{id, title, due, estimate}  or  {id, title, due, kind: "study", perDay}],
 //           settings: {buffer, dailyMax, minBlock, maxBlock, minLeftover, breakMin} }
 var Scheduler = (function () {
   var STEP = 5;
@@ -48,6 +48,20 @@ var Scheduler = (function () {
 
     var tasks = input.tasks.slice().sort(function (a, b) { return a.due - b.due; }); // earliest deadline first
     tasks.forEach(function (task) {
+      // #10: "study for a test" = the same minutes every day until the test. No estimate, no buffer.
+      if (task.kind === "study") {
+        var pieces = splitEven(task.perDay, s), missing = 0;
+        for (var sd = Math.max(dayOf(input.now), dayOf(task.from || 0)); sd <= dayOf(task.due); sd++) { // from: page skips today if today's study is done
+          var span = Math.min(task.due, sd * 1440 + input.window.end) - Math.max(input.now, sd * 1440 + input.window.start);
+          if (span < task.perDay + s.breakMin * (pieces.length - 1)) continue; // no room at all today (e.g. test this morning)
+          pieces.forEach(function (len) {
+            var st = earliestInDay(sd, len, task);
+            if (st >= 0) place(task, len, st); else missing += len;
+          });
+        }
+        if (missing > 0) atRisk.push({ taskId: task.id, shortfall: missing });
+        return;
+      }
       // #9: a task may carry its own learned buffer; otherwise the global one (unchanged default behavior).
       var need = paddedMinutes(task.estimate, task.buffer || s.buffer), remaining = need, perDay = {};
       var firstDay = dayOf(input.now), lastDay = dayOf(task.due);
@@ -91,7 +105,7 @@ var Scheduler = (function () {
       if (!dayKeys.length) break;
       dayKeys.sort(function (a, b) { return load[b] - load[a]; });
       var peakDay = dayKeys[0], peak = load[peakDay], moved = false;
-      var onPeak = blocks.filter(function (b) { return dayOf(b.start) === peakDay; });
+      var onPeak = blocks.filter(function (b) { return dayOf(b.start) === peakDay && taskById[b.taskId].kind !== "study"; }); // #10: study blocks stay on their day
       onPeak.sort(function (a, b) { return (b.end - b.start) - (a.end - a.start); });
       for (var k = 0; k < onPeak.length && !moved; k++) {
         var blk = onPeak[k], len = blk.end - blk.start, task = taskById[blk.taskId];

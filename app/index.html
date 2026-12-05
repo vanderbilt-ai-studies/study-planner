@@ -41,7 +41,7 @@
   .day .load { float:right; font-weight:400; }
   .blk { font-size:12px; background:var(--block); color:var(--block-ink); border-radius:6px; padding:3px 5px; margin-bottom:4px; }
   .blk.done { background:var(--done); color:var(--accent); }
-  .draft { display:grid; grid-template-columns: 1fr 110px 70px auto; gap:6px; margin-top:6px; align-items:center; }
+  .draft { display:grid; grid-template-columns: 1fr 92px 110px 70px auto; gap:6px; margin-top:6px; align-items:center; }
   .tbtn { padding:2px 8px; margin:0 0 0 4px; font-size:12px; }
   .timer { margin-left:auto; display:flex; align-items:center; gap:2px; font-size:12px; white-space:nowrap; }
   .cheer { position:fixed; left:50%; bottom:30px; transform:translateX(-50%); background:var(--accent); color:#fff; padding:10px 18px; border-radius:999px; font-weight:600; opacity:0; transition:opacity .3s; pointer-events:none; }
@@ -65,11 +65,12 @@
     </section>
     <section style="margin-top:16px">
       <h2>Add a task</h2>
+      <label>What kind?</label><select id="t-kind"><option value="assignment">Assignment (has an end: lab, essay, problem set)</option><option value="study">Study for a test (same time every day until the test)</option></select>
       <label>Task</label><input id="t-title" placeholder="Bio lab report">
       <label>Class (so the planner can learn your time per class)</label><input id="t-class" placeholder="Bio">
       <div class="row">
         <div><label>Due</label><input id="t-due" type="datetime-local"></div>
-        <div><label>Your estimate (hours)</label><input id="t-est" type="number" min="0.1" step="0.25" value="1"></div>
+        <div><label id="t-est-l">Your estimate (hours)</label><input id="t-est" type="number" min="0.1" step="0.25" value="1"></div>
       </div>
       <button id="add">Add task</button>
     </section>
@@ -167,11 +168,17 @@
     // Done blocks are fixed; pad them by the break length so new blocks keep a 10-min break (issue #7).
     keep.forEach(function (b) { busy.push({ start: toMin(b.start) - 10, end: toMin(b.end) + 10 }); });
     var s = state.settings;
+    var todayIdx = dayIndex(now.getTime());
     var tasks = state.tasks.filter(function (t) { return !t.complete && t.due > now.getTime(); }).map(function (t) {
+      // #10: study = same minutes every day; if today's study is already checked off, start tomorrow.
+      if (t.kind === "study") {
+        var doneToday = keep.some(function (b) { return b.taskId === t.id && dayIndex(b.start) === todayIdx; });
+        return { id: t.id, title: t.title, due: toMin(t.due), kind: "study", perDay: t.perDay, from: doneToday ? DAY / 60000 : 0 };
+      }
       var doneMin = keep.filter(function (b) { return b.taskId === t.id; }).reduce(function (x, b) { return x + (b.end - b.start) / 60000; }, 0);
       var buf = learnedFor(t).buffer;
       return { id: t.id, title: t.title, due: toMin(t.due), estimate: Math.max(0, t.estimate - doneMin / buf), buffer: buf };
-    }).filter(function (t) { return t.estimate > 0; });
+    }).filter(function (t) { return t.kind === "study" || t.estimate > 0; });
     var res = Scheduler.schedule({
       now: toMin(now.getTime()), window: { start: hm(s.ws), end: hm(s.we) }, busy: busy, tasks: tasks,
       settings: { buffer: +s.buffer, dailyMax: +s.dailyMax, minBlock: 25, maxBlock: 60, minLeftover: 15, breakMin: 10 }
@@ -211,19 +218,21 @@
     }
     document.getElementById("week").innerHTML = html;
     document.getElementById("risk").innerHTML = (state.risk || []).map(function (r) {
-      var t = taskById(r.taskId); return t ? '<div class="warn">⚠️ <b>' + esc(t.title) + "</b> doesn't fit: " + r.shortfall + " min (with buffer) could not be scheduled before it's due. Start now, ask for an extension, or cut scope.</div>" : "";
+      var t = taskById(r.taskId); return t ? '<div class="warn">⚠️ <b>' + esc(t.title) + (t.kind === "study" ? "</b>: " + r.shortfall + " min of daily study could not fit (those days are full). Shorten the daily time, or free up a day.</div>" : "</b> doesn't fit: " + r.shortfall + " min (with buffer) could not be scheduled before it's due. Start now, ask for an extension, or cut scope.</div>") : "";
     }).join("");
 
     // Tasks
     document.getElementById("tasks").innerHTML = state.tasks.length ? state.tasks.slice().sort(function (a, b) { return a.due - b.due; }).map(function (t) {
       var bl = state.blocks.filter(function (b) { return b.taskId === t.id; }), done = {};
       bl.forEach(function (b) { if (b.done) done[b.id] = true; });
-      var lr = t.complete && t.usedBuffer ? t.usedBuffer : learnedFor(t), tmn = timedMin(t.id);
+      var lr = t.kind === "study" ? null : (t.complete && t.usedBuffer ? t.usedBuffer : learnedFor(t)), tmn = timedMin(t.id);
       var p = t.complete ? 100 : Progress.taskProgress(bl.map(function (b) { return { id: b.id, start: b.start / 60000, end: b.end / 60000 }; }), done);
       return '<li class="task"><div class="top"><span>' + (t.complete ? "✅ " : "") + "<b>" + esc(t.title) + '</b></span><span>' + (t.complete ? "" : '<button class="small" data-finish="' + t.id + '">✓ Finished</button> ') + '<button class="small ghost" data-del="' + t.id + '">remove</button></span></div>' +
         '<div class="meta">due ' + new Date(t.due).toLocaleString([], { weekday: "short", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) +
-        " · your estimate " + (t.estimate / 60).toFixed(2).replace(/\.?0+$/, "") + "h · planned " + Math.round(Scheduler.paddedMinutes(t.estimate, lr.buffer)) + " min" + (tmn ? " · timed " + tmn + " min" : "") + " · " + p + "%</div>" +
-        '<div class="meta">' + (t.cls ? esc(t.cls) + " · " : "") + esc(Learning.explain(lr)) + "</div>" +
+        (t.kind === "study" ? " · 📚 study " + t.perDay + " min every day until the test" + (tmn ? " · studied " + tmn + " min" : "") + " · " + p + "%</div>" +
+          '<div class="meta">' + (t.cls ? esc(t.cls) + " · " : "") + "study time is not used for learning (no estimate to compare)</div>"
+        : " · your estimate " + (t.estimate / 60).toFixed(2).replace(/\.?0+$/, "") + "h · planned " + Math.round(Scheduler.paddedMinutes(t.estimate, lr.buffer)) + " min" + (tmn ? " · timed " + tmn + " min" : "") + " · " + p + "%</div>" +
+          '<div class="meta">' + (t.cls ? esc(t.cls) + " · " : "") + esc(Learning.explain(lr)) + "</div>") +
         '<div class="bar"><i style="width:' + p + '%"></i></div></li>';
     }).join("") : '<li class="meta">No tasks yet.</li>';
 
@@ -248,6 +257,7 @@
   function finishTask(t) {
     var ev = state.timers[t.id] || [];
     if (Timer.isRunning(ev)) ev.push({ type: "stop", t: Date.now() });
+    if (t.kind === "study") return; // #10: study time is shown, not learned from (Alexa's decision)
     t.usedBuffer = learnedFor(t);
     var actual = Timer.elapsedMinutes(ev, Date.now());
     if (!actual) {
@@ -260,6 +270,7 @@
 
   // ---- events ----
   document.addEventListener("change", function (e) {
+    var dk = e.target.getAttribute("data-draft-kind"); if (dk !== null) { draftKindChange(+dk); return; }
     var id = e.target.getAttribute("data-b"); if (!id) return;
     var b = state.blocks.filter(function (x) { return x.id === id; })[0]; if (!b) return;
     b.done = e.target.checked;
@@ -303,8 +314,9 @@
   });
   document.getElementById("add").onclick = function () {
     var title = document.getElementById("t-title").value.trim(), due = document.getElementById("t-due").value, est = parseFloat(document.getElementById("t-est").value);
-    if (!title || !due || !(est > 0)) { alert("Please fill in the task, due date and estimate."); return; }
-    state.tasks.push({ id: uid(), title: title, cls: document.getElementById("t-class").value.trim(), due: new Date(due).getTime(), estimate: Math.round(est * 60) });
+    if (!title || !due || !(est > 0)) { alert("Please fill in the task, due date and " + (kindSel.value === "study" ? "minutes per day." : "estimate.")); return; }
+    var nt = makeTask(title, document.getElementById("t-class").value.trim(), due, kindSel.value, est); if (!nt) return;
+    state.tasks.push(nt);
     document.getElementById("t-title").value = ""; replan();
   };
   document.getElementById("b-add").onclick = function () {
@@ -318,6 +330,29 @@
     replan();
   };
 
+  // #10: two kinds of tasks. num = hours for an assignment, minutes per day for studying.
+  function makeTask(title, cls, due, kind, num) {
+    if (kind === "study") {
+      var per = Math.round(num);
+      if (per < 15 || per > 240) { alert("Pick between 15 and 240 minutes of study per day."); return null; }
+      return { id: uid(), title: title, cls: cls, due: new Date(due).getTime(), kind: "study", perDay: per };
+    }
+    // Guard found in real use (#10): "30" in the hours box planned 30 hours.
+    if (num > 12 && confirm("That's " + num + " HOURS for \"" + title + "\". Did you mean " + num + " minutes?\n\nOK = " + num + " minutes · Cancel = keep " + num + " hours")) num = num / 60;
+    return { id: uid(), title: title, cls: cls, due: new Date(due).getTime(), estimate: Math.round(num * 60) };
+  }
+  var kindSel = document.getElementById("t-kind");
+  kindSel.onchange = function () {
+    var st = kindSel.value === "study", e = document.getElementById("t-est");
+    document.getElementById("t-est-l").textContent = st ? "Minutes per day" : "Your estimate (hours)";
+    e.step = st ? "5" : "0.25"; e.value = st ? 30 : 1;
+    document.getElementById("t-title").placeholder = st ? "Study for physics test" : "Bio lab report";
+  };
+  function draftKindChange(i) {
+    var st = document.getElementById("d-k-" + i).value === "study", e = document.getElementById("d-e-" + i);
+    e.placeholder = st ? "min/day" : "hrs"; e.step = st ? "5" : "0.25"; if (st && !e.value) e.value = 30;
+  }
+
   // Brain dump: parse into editable drafts; nothing is added until the user confirms.
   var drafts = [];
   function pad(n) { return ("0" + n).slice(-2); }
@@ -327,13 +362,15 @@
     drafts = BrainDump.parse(document.getElementById("dump").value, { year: n.getFullYear(), month: n.getMonth() + 1, date: n.getDate(), dow: n.getDay() });
     document.getElementById("drafts").innerHTML = drafts.length ? '<p class="meta" style="margin:10px 0 0">Check these, fill in blanks, then add:</p>' + drafts.map(function (d, i) {
       var due = d.dueDay === null ? "" : localInput(midnight(n).getTime() + d.dueDay * DAY + (23 * 60 + 59) * 60000);
-      return '<div class="draft"><input id="d-t-' + i + '" value="' + esc(d.title) + '"><input id="d-d-' + i + '" type="datetime-local" value="' + due + '"><input id="d-e-' + i + '" type="number" step="0.25" placeholder="hrs" value="' + (d.estimate ? +(d.estimate / 60).toFixed(2) : "") + '"><button class="small" data-draft-add="' + i + '">add</button></div>';
+      var st = /^(study|review|prep)\b/i.test(d.title) && !d.estimate; // studying usually has no end, so suggest study mode
+      return '<div class="draft"><input id="d-t-' + i + '" value="' + esc(d.title) + '"><select id="d-k-' + i + '" data-draft-kind="' + i + '"><option value="assignment">assignment</option><option value="study"' + (st ? " selected" : "") + '>study</option></select><input id="d-d-' + i + '" type="datetime-local" value="' + due + '"><input id="d-e-' + i + '" type="number" step="' + (st ? 5 : 0.25) + '" placeholder="' + (st ? "min/day" : "hrs") + '" value="' + (st ? 30 : (d.estimate ? +(d.estimate / 60).toFixed(2) : "")) + '"><button class="small" data-draft-add="' + i + '">add</button></div>';
     }).join("") : "";
   };
   function addDraft(i) {
     var title = document.getElementById("d-t-" + i).value.trim(), due = document.getElementById("d-d-" + i).value, est = parseFloat(document.getElementById("d-e-" + i).value);
-    if (!title || !due || !(est > 0)) { alert("This one needs a due date and an estimate first."); return; }
-    state.tasks.push({ id: uid(), title: title, due: new Date(due).getTime(), estimate: Math.round(est * 60) });
+    if (!title || !due || !(est > 0)) { alert("This one needs a due date and an estimate (or minutes per day) first."); return; }
+    var nt = makeTask(title, "", due, document.getElementById("d-k-" + i).value, est); if (!nt) return;
+    state.tasks.push(nt);
     var row = document.getElementById("d-t-" + i).parentNode; row.style.opacity = .4; row.querySelector("button").disabled = true;
     replan();
   }

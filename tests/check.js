@@ -253,4 +253,60 @@ if (typeof SIM_STUDENTS !== "undefined") {
   }
 }
 
+// ---------- C16 study mode (issue #10, written before study code) ----------
+if (typeof STUDY_SCENARIOS !== "undefined" && hasSched) {
+  out("\n=== C16 study mode ===");
+  var bad16 = [], n16 = 0;
+  STUDY_SCENARIOS.forEach(function (sc) {
+    var inp = sc.input, s = inp.settings, res, errs = [];
+    try { res = Scheduler.schedule(JSON.parse(JSON.stringify(inp))); } catch (e) { bad16.push("'" + sc.name + "': threw " + e); n16++; return; }
+    var risk = {}; res.atRisk.forEach(function (r) { risk[r.taskId] = r.shortfall; });
+    var load = {};
+    res.blocks.forEach(function (b, i) {
+      var t = inp.tasks.filter(function (x) { return x.id === b.taskId; })[0], d = dayOf(b.start);
+      load[d] = (load[d] || 0) + (b.end - b.start);
+      if (!t) errs.push("block for unknown task " + b.taskId);
+      else if (b.end > t.due) errs.push(b.taskId + " block ends after due");
+      if (b.start < inp.now) errs.push(b.taskId + " block before now");
+      if (b.start - d * 1440 < inp.window.start || b.end - d * 1440 > inp.window.end) errs.push(b.taskId + " block outside window");
+      inp.busy.forEach(function (x) { if (b.start < x.end && b.end > x.start) errs.push(b.taskId + " overlaps busy"); });
+      res.blocks.forEach(function (o, j) { if (j > i && b.start < o.end + s.breakMin && b.end + s.breakMin > o.start) errs.push(b.taskId + "/" + o.taskId + " overlap or no break"); });
+    });
+    Object.keys(load).forEach(function (d) { if (load[d] > s.dailyMax) errs.push("day " + d + " over daily max (" + load[d] + ")"); });
+    inp.tasks.forEach(function (t) {
+      n16++;
+      var mine = res.blocks.filter(function (b) { return b.taskId === t.id; });
+      var got = mine.reduce(function (a, b) { return a + b.end - b.start; }, 0);
+      if (t.kind !== "study") {
+        var need = padded(t.estimate, t.buffer || s.buffer);
+        if (got + (risk[t.id] || 0) !== need) errs.push(t.id + " (assignment): scheduled " + got + " + shortfall " + (risk[t.id] || 0) + " != padded " + need);
+        return;
+      }
+      var pieces = Math.ceil(t.perDay / 60), missing = 0;
+      mine.forEach(function (b) { var L = b.end - b.start; if (L > 60 || L < 15) errs.push(t.id + " piece of " + L + " min"); });
+      for (var d = dayOf(inp.now); d <= dayOf(t.due); d++) {
+        var span = Math.min(t.due, d * 1440 + inp.window.end) - Math.max(inp.now, d * 1440 + inp.window.start);
+        var eligible = span >= t.perDay + s.breakMin * (pieces - 1);
+        var onDay = mine.filter(function (b) { return dayOf(b.start) === d; }).reduce(function (a, b) { return a + b.end - b.start; }, 0);
+        if (!eligible && onDay) errs.push(t.id + " study on ineligible day " + d);
+        if (onDay > t.perDay) errs.push(t.id + " day " + d + ": " + onDay + " min > " + t.perDay + " per day");
+        if (eligible) missing += Math.max(0, t.perDay - onDay);
+      }
+      if ((risk[t.id] || 0) !== missing) errs.push(t.id + ": shortfall reported " + (risk[t.id] || 0) + ", missing " + missing);
+      if (sc.expectFull && missing) errs.push(t.id + ": expected full plan, missing " + missing);
+    });
+    if (!sc.expectFull && !res.atRisk.length) errs.push("expected a flag, none given");
+    if (errs.length) bad16.push("'" + sc.name + "': " + errs.slice(0, 3).join("; "));
+  });
+  var badH = [];
+  if (typeof Learning !== "undefined") STUDY_HISTORY_CASES.forEach(function (c) {
+    var r = Learning.bufferFor(c.history, c.cls, 1.25), e = c.expect;
+    if (r.buffer !== e.buffer || r.source !== e.source || r.n !== e.n) badH.push("'" + c.name + "': got " + JSON.stringify(r) + ", expected " + JSON.stringify(e));
+  });
+  verdict("C16", "Study mode", bad16.length === 0 && badH.length === 0,
+    "study scenarios " + (STUDY_SCENARIOS.length - bad16.length) + "/" + STUDY_SCENARIOS.length + " (" + n16 + " tasks checked)" + showBad(bad16) +
+    "\n              study history ignored by learning: " + (STUDY_HISTORY_CASES.length - badH.length) + "/" + STUDY_HISTORY_CASES.length + showBad(badH),
+    "100% of study cases; C1-C15 still pass");
+}
+
 out("\n=== SUMMARY ===\n" + SUMMARY.join("\n"));

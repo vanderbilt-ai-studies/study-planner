@@ -30,7 +30,8 @@ var Learning = (function () {
 
   // history: [{cls, estimate, actual}] oldest first.
   function bufferFor(history, cls, defaultBuffer) {
-    var valid = history.filter(function (h) { return h.estimate > 0 && h.actual > 0; });
+    // #10: study sessions have no real estimate, so they never change the buffer (Alexa's decision).
+    var valid = history.filter(function (h) { return h.kind !== "study" && h.estimate > 0 && h.actual > 0; });
     var mine = valid.filter(function (h) { return (h.cls || "") === (cls || ""); });
     var used, source;
     if (cls && mine.length >= MIN_TASKS) { used = ratios(mine); source = "class"; }
