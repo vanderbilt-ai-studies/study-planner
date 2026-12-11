@@ -309,4 +309,15 @@ if (typeof STUDY_SCENARIOS !== "undefined" && hasSched) {
     "100% of study cases; C1-C15 still pass");
 }
 
+// ---------- C17 runaway timer (issue #11, real use) ----------
+if (typeof LONGEST_CASES !== "undefined") {
+  out("\n=== C17 runaway timer ===");
+  if (typeof Timer === "undefined" || typeof Timer.longestSessionMinutes !== "function") verdict("C17", "Runaway timer caught", false, "Timer.longestSessionMinutes missing", "100% of cases");
+  else {
+    var bad17 = [];
+    LONGEST_CASES.forEach(function (c) { var m = Timer.longestSessionMinutes(c.events, c.now); if (m !== c.expect) bad17.push("'" + c.name + "': got " + m + ", expected " + c.expect); });
+    verdict("C17", "Runaway timer caught (longest session)", bad17.length === 0, (LONGEST_CASES.length - bad17.length) + "/" + LONGEST_CASES.length + " cases" + showBad(bad17), "100% of cases; page asks when a session > 240 min (browser check)");
+  }
+}
+
 out("\n=== SUMMARY ===\n" + SUMMARY.join("\n"));

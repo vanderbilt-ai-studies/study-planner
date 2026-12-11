@@ -5,16 +5,19 @@
 // events, so it survives a page reload.
 var Timer = (function () {
   function sessions(events, now) {
-    var total = 0, openAt = null;
+    var total = 0, openAt = null, longest = 0;
     events.forEach(function (e) {
       if (e.type === "start") { if (openAt === null) openAt = e.t; }
-      else if (e.type === "pause" || e.type === "stop") { if (openAt !== null) { total += e.t - openAt; openAt = null; } }
+      else if (e.type === "pause" || e.type === "stop") { if (openAt !== null) { total += e.t - openAt; longest = Math.max(longest, e.t - openAt); openAt = null; } }
     });
-    return { ms: total + (openAt !== null ? Math.max(0, now - openAt) : 0), running: openAt !== null };
+    var open = openAt !== null ? Math.max(0, now - openAt) : 0;
+    return { ms: total + open, running: openAt !== null, longest: Math.max(longest, open) };
   }
   return {
     elapsedMinutes: function (events, now) { return Math.round(sessions(events, now).ms / 60000); },
-    isRunning: function (events) { return sessions(events, 0).running; }
+    isRunning: function (events) { return sessions(events, 0).running; },
+    // #11 (real use): one very long session usually means the timer was left on.
+    longestSessionMinutes: function (events, now) { return Math.round(sessions(events, now).longest / 60000); }
   };
 })();
 

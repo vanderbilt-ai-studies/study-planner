@@ -150,6 +150,8 @@
   function norm(c) { return String(c || "").trim().toLowerCase(); }
   // #9: learned buffer per class (falls back to the settings buffer).
   function learnedFor(t) { return Learning.bufferFor(state.history, norm(t.cls), +state.settings.buffer); }
+  var RUNAWAY_MIN = 240; // #11: a single timer session longer than the daily max is suspicious
+  function runaway(taskId) { return Timer.longestSessionMinutes(state.timers[taskId] || [], Date.now()) > RUNAWAY_MIN; }
   function timedMin(taskId) { return Timer.elapsedMinutes(state.timers[taskId] || [], Date.now()); }
 
   // ---- planning: convert to the scheduler's minute timeline ----
@@ -229,9 +231,9 @@
       var p = t.complete ? 100 : Progress.taskProgress(bl.map(function (b) { return { id: b.id, start: b.start / 60000, end: b.end / 60000 }; }), done);
       return '<li class="task"><div class="top"><span>' + (t.complete ? "✅ " : "") + "<b>" + esc(t.title) + '</b></span><span>' + (t.complete ? "" : '<button class="small" data-finish="' + t.id + '">✓ Finished</button> ') + '<button class="small ghost" data-del="' + t.id + '">remove</button></span></div>' +
         '<div class="meta">due ' + new Date(t.due).toLocaleString([], { weekday: "short", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) +
-        (t.kind === "study" ? " · 📚 study " + t.perDay + " min every day until the test" + (tmn ? " · studied " + tmn + " min" : "") + " · " + p + "%</div>" +
+        (t.kind === "study" ? " · 📚 study " + t.perDay + " min every day until the test" + (tmn ? " · studied " + tmn + " min" + (runaway(t.id) ? " ⚠️ timer may have been left on" : "") : "") + " · " + p + "%</div>" +
           '<div class="meta">' + (t.cls ? esc(t.cls) + " · " : "") + "study time is not used for learning (no estimate to compare)</div>"
-        : " · your estimate " + (t.estimate / 60).toFixed(2).replace(/\.?0+$/, "") + "h · planned " + Math.round(Scheduler.paddedMinutes(t.estimate, lr.buffer)) + " min" + (tmn ? " · timed " + tmn + " min" : "") + " · " + p + "%</div>" +
+        : " · your estimate " + (t.estimate / 60).toFixed(2).replace(/\.?0+$/, "") + "h · planned " + Math.round(Scheduler.paddedMinutes(t.estimate, lr.buffer)) + " min" + (tmn ? " · timed " + tmn + " min" + (runaway(t.id) ? " ⚠️ timer may have been left on; you'll be asked for the real time when you finish" : "") : "") + " · " + p + "%</div>" +
           '<div class="meta">' + (t.cls ? esc(t.cls) + " · " : "") + esc(Learning.explain(lr)) + "</div>") +
         '<div class="bar"><i style="width:' + p + '%"></i></div></li>';
     }).join("") : '<li class="meta">No tasks yet.</li>';
@@ -259,8 +261,12 @@
     if (Timer.isRunning(ev)) ev.push({ type: "stop", t: Date.now() });
     if (t.kind === "study") return; // #10: study time is shown, not learned from (Alexa's decision)
     t.usedBuffer = learnedFor(t);
-    var actual = Timer.elapsedMinutes(ev, Date.now());
-    if (!actual) {
+    var actual = Timer.elapsedMinutes(ev, Date.now()), longest = Timer.longestSessionMinutes(ev, Date.now());
+    if (longest > RUNAWAY_MIN) {
+      // #11: don't learn from a timer that was probably left running.
+      var fix = prompt("The timer for \"" + t.title + "\" ran " + (longest / 60).toFixed(1) + " hours in one go. Did you forget to stop it?\nHow many hours did it really take? (leave empty to skip; it won't be used for learning)");
+      actual = fix ? Math.round(parseFloat(fix) * 60) : 0;
+    } else if (!actual) {
       var typed = prompt("You didn't time \"" + t.title + "\". How many hours did it really take? (leave empty to skip)");
       actual = typed ? Math.round(parseFloat(typed) * 60) : 0;
     }
@@ -317,7 +323,7 @@
     if (!title || !due || !(est > 0)) { alert("Please fill in the task, due date and " + (kindSel.value === "study" ? "minutes per day." : "estimate.")); return; }
     var nt = makeTask(title, document.getElementById("t-class").value.trim(), due, kindSel.value, est); if (!nt) return;
     state.tasks.push(nt);
-    document.getElementById("t-title").value = ""; replan();
+    document.getElementById("t-title").value = ""; document.getElementById("t-class").value = ""; replan(); // #11: class must not carry over
   };
   document.getElementById("b-add").onclick = function () {
     var days = Array.prototype.filter.call(document.getElementById("b-days").options, function (o) { return o.selected; }).map(function (o) { return +o.value; });

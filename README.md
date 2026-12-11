@@ -16,6 +16,7 @@ A study planner that tells a student **when** to do each assignment, not just wh
 | 7 | **Corrected the agent's design: a Start/Pause/Stop timer instead of typing "how long did it take"** | Less effort and more accurate, because remembered durations are biased too, the same planning fallacy this feature measures | [#9 comment](../../issues/9), SPEC 2.7, C15 |
 | 8 | **Learning v1 failed the "no harm" test, so I chose to blend learned data with the default** | Chose "blend gradually" over "wait for 5 tasks" or "record the fail". The blend strength was fixed *before* rerunning: no harm went from 1.22 ❌ to 1.10 ✅, students helped from 32/40 to 38/40 | [#9](../../issues/9), SPEC revision log |
 | 9 | **Using my own app showed studying needs a different mode** | Real use on 12/5: "study for physics each day" got 2250 min planned (30 h × 1.25) and a 1290-min warning. Studying has no fixed length, so I split tasks into **assignments** (estimate + learned time) and **study for a test** (minutes every day until the test). I chose minutes per day, and that study time does **not** change the learned buffer. Added a "did you mean minutes?" guard. Test case expectation corrected once (it was impossible under the 4 h cap), recorded in the file | [#10](../../issues/10), SPEC 2.8, C16, [browser check](results/2026-12-05_browser-check-study-mode.md) |
+| 10 | **My real data didn't match the textbook, and showed a gap the simulations couldn't** | 3 timed tasks: I *over*estimated 2 small ones (0.7×) and underestimated 1 (1.7×), so the planner moved my buffer from ×1.25 to ×1.0 and planned the next task shorter. I also left the timer on (21 h for a 3 h task), which would have corrupted the learning. I added a check that asks for the real time instead | [#11](../../issues/11), C17, [real-use result](results/2026-12-10_real-use-alexa.md) |
 | 5 | **Browser test overruled passing unit tests** | Found 2 bugs (no break after a done block; plan reshuffled on reload) that break the "specific time" idea. Fixed and re-checked | [#7](../../issues/7), [browser result](results/2026-11-29_browser-check-issue7.md) |
 
 **Consult (Ryan Li):** Ryan's first reaction was that the project was **too simple**, just a scheduler. I argued that students usually have **nothing that tells them how long an assignment will take**, that psychology (the planning fallacy) is central to that problem, and that the motivation features add a second layer. He agreed that this makes it complex enough and **approved** it. Following that discussion, I made time estimation the center of the project: the planner now **learns each student's real time per class** (stretch S3, [#9](../../issues/9)).
@@ -88,13 +89,14 @@ Full criteria, standards and the seven evaluation questions are in [SPEC.md §5]
 | C14 Explains its numbers | 100% | 8/8 | — | ✅ |
 | C15 Timer accurate | 100% | 8/8 | — | ✅ |
 | C16 Study mode | 100% | 7/7 study scenarios (13 tasks), 2/2 history cases | — | ✅ |
-| C13 real use (me, timing my own tasks) | reported, not graded (small n) | not yet done | — | ⏳ |
+| C17 Runaway timer caught *(added from real use)* | 100% + browser check | 6/6, browser ✅ ([result](results/2026-12-10_browser-check-runaway-timer.md)) | — | ✅ |
+| C13 real use (me, Dec 5–10) | reported, not graded (small n) | 3 timed tasks: 0.70×, 1.69×, 0.73× my estimate → buffer ×1.25 → **×1.0**; too few to show better accuracy ([result](results/2026-12-10_real-use-alexa.md)) | fixed ×1.25 was off by 26–79% | 📋 reported |
 
 ### Verdict
 
 **The core works and beats the way students plan today.** On every week tested, it produces a plan you could actually follow, and it warns instead of hiding work that doesn't fit. Compared with night-before cramming, it spreads big tasks over several days (96% vs 38%), keeps days under 4 hours (54/54 weeks vs 4/54), and starts work early (29% of the way to the deadline vs 94%).
 
-**The learning feature works on simulated students** and in the real page ([browser result](results/2026-12-05_browser-check-learning.md)): it cut estimate error by about a third compared with the fixed 25% buffer and helped 38 of 40 simulated students. Blending with the default protects students whose estimates are already fine. **But it has not been tested on real people yet.** The simulated students' underestimation range is an assumption (SPEC A5), and my own timed week is still to come.
+**The learning feature works on simulated students** and in the real page ([browser result](results/2026-12-05_browser-check-learning.md)): it cut estimate error by about a third compared with the fixed 25% buffer and helped 38 of 40 simulated students. Blending with the default protects students whose estimates are already fine. **In my own real use (3 timed tasks), it adjusted as designed:** my buffer went from ×1.25 to ×1.0, because I overestimated two small tasks. That is only 3 tasks from one person, so it shows the feature works, not that it makes my plans more accurate. Real use also caught a problem no simulation would: a timer left running for 21 hours.
 
 **How I weighed criteria that pull apart:** balancing the load (C12) made work start a bit later (C7 went from 0.09 to 0.29). I chose balance, because a 4-hour, 5-subject day is what makes people abandon a plan. C7 still passes easily.
 
@@ -108,12 +110,15 @@ Full criteria, standards and the seven evaluation questions are in [SPEC.md §5]
 1. **v1** ([result](results/2026-11-29_115323_scheduler-v1.md)): passed all tests, but the plan was front-loaded → added C12 → v1 scored 27% ([result](results/2026-11-29_115543_v1-before-fix-C12.md)).
 2. **v2** (least-loaded day): 68% ([result](results/2026-11-29_115553_v2-after-fix.md)). **v3** (leveling pass): 77%, no regressions ([result](results/2026-11-29_115634_v3-after-fix.md)). Stopped with an honest FAIL ([#6](../../issues/6)).
 3. **Browser test** found 2 page bugs → fixed → retested before and after, plus a regression run ([#7](../../issues/7)).
-5. **Learning (S3):** tests written first (C13–C15) → v1 passed C14/C15 but **failed C13's no-harm check** (1.22) → I chose to blend → v2 passes, no regressions ([v1](results/2026-12-05_152633_learning-v1.md) → [v2](results/2026-12-05_152812_learning-v2.md)). The browser test then found 2 more gaps: no way to finish a task early, and finished tasks still holding future time. Both fixed and re-checked ([#9](../../issues/9)).
 4. **Brain dump:** held-out test of mine 33% → diagnosed 5 general causes → parser v2 (no regressions) → **new** held-out test of mine 25% → stopped per the stopping rule; stretch goal recorded as not achieved ([#5](../../issues/5), [#8](../../issues/8)).
+5. **Learning (S3):** tests written first (C13–C15) → v1 passed C14/C15 but **failed C13's no-harm check** (1.22) → I chose to blend → v2 passes, no regressions ([v1](results/2026-12-05_152633_learning-v1.md) → [v2](results/2026-12-05_152812_learning-v2.md)). The browser test then found 2 more gaps: no way to finish a task early, and finished tasks still holding future time. Both fixed and re-checked ([#9](../../issues/9)).
+6. **Study mode** (real use 12/5): "study physics" got 30 h planned → split tasks into assignments and study-for-a-test → C16 written first, one impossible test expectation corrected and recorded ([#10](../../issues/10)).
+7. **Real use Dec 5–10:** 3 timed tasks moved my buffer to ×1.0; found a timer left on for 21 h and a class label that carried over → C17 written first → fixed and browser-checked ([#11](../../issues/11)).
 
 ## Limits and what's unfinished
-- Stretch goals not done: AI brain-dump parsing (S2, deliberately not attempted, see boundary) and Google Calendar sync (S4). Learning from actual time (S3) **is built and tested on simulated students; real-use evidence is pending**.
-- The timer is per task, not per block, and there's no reminder if you forget to stop it.
+- Stretch goals not done: AI brain-dump parsing (S2, deliberately not attempted, see boundary) and Google Calendar sync (S4). Learning from actual time (S3) **is built, tested on 40 simulated students, and used for real on 3 of my tasks** (too few to show it improves my accuracy).
+- The timer is per task, not per block. If you forget to stop it, the planner catches it only when you finish the task (it asks for the real time); there is no reminder while it runs.
+- My 3 real tasks were saved before the class-label fix, so one marketing task is labeled "physics" in my own data.
 - Busy times can only be weekly repeats. One-off events aren't supported.
 - Checked in Chromium (desktop width) only. Not checked on a phone or in Safari.
 - Missed blocks get rescheduled automatically, but there's no "I'm behind" message yet.

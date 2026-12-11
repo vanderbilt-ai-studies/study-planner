@@ -67,3 +67,16 @@ var TIMER_CASES = [
   { name: "several days of sessions", events: [{ type: "start", t: 0 }, { type: "stop", t: 50 * MIN }, { type: "start", t: 1440 * MIN }, { type: "pause", t: 1470 * MIN }, { type: "start", t: 1475 * MIN }, { type: "stop", t: 1500 * MIN }], now: 3000 * MIN, expect: 105, running: false },
   { name: "no events", events: [], now: 10 * MIN, expect: 0, running: false }
 ];
+
+// C17 runaway-timer cases (issue #11, found in real use: ai lab timed 1279 min for a 3 h task).
+// Contract: Timer.longestSessionMinutes(events, nowMs) -> whole minutes (rounded) of the longest
+//   single session (start -> pause/stop, or start -> now if still running). Same event rules as C15.
+//   The page treats a session over 240 min as "probably left running".
+var LONGEST_CASES = [
+  { name: "no events", events: [], now: 10 * MIN, expect: 0 },
+  { name: "one session", events: [{ type: "start", t: 0 }, { type: "stop", t: 45 * MIN }], now: 99 * MIN, expect: 45 },
+  { name: "longest of several", events: [{ type: "start", t: 0 }, { type: "pause", t: 20 * MIN }, { type: "start", t: 30 * MIN }, { type: "stop", t: 80 * MIN }], now: 99 * MIN, expect: 50 },
+  { name: "left running overnight (real use)", events: [{ type: "start", t: 0 }, { type: "pause", t: 40 * MIN }, { type: "start", t: 60 * MIN }], now: (60 + 1239) * MIN, expect: 1239 },
+  { name: "stopped after 21 h", events: [{ type: "start", t: 0 }, { type: "stop", t: 1279 * MIN }], now: 2000 * MIN, expect: 1279 },
+  { name: "double start ignored", events: [{ type: "start", t: 0 }, { type: "start", t: 5 * MIN }, { type: "stop", t: 30 * MIN }], now: 99 * MIN, expect: 30 }
+];
