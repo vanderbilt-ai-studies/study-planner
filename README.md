@@ -2,7 +2,7 @@
 
 A study planner that tells a student **when** to do each assignment, not just when it is due, **learns how long that student's work really takes, per class**, and makes finishing feel rewarding. AI 1010 final project, solo: Alexa Blumenthal.
 
-**Latest tested version:** tag [`tested-2026-12-05`](../../tree/tested-2026-12-05) (commit `b0a35f9`, full run: [result](results/2026-12-05_153044_after-finish-fix-regression.md), browser: [result](results/2026-12-05_browser-check-learning.md)) · [SPEC.md](SPEC.md) · [results/](results/) · [tests/](tests/) · [issues](../../issues?q=is%3Aissue)
+**Latest tested version:** tag [`tested-2026-12-10`](../../tree/tested-2026-12-10) (commit `a06d01f`, full run: [result](results/2026-12-10_204517_final-2026-12-10.md), browser: [result](results/2026-12-10_browser-check-runaway-timer.md)) · [SPEC.md](SPEC.md) · [results/](results/) · [tests/](tests/) · [issues](../../issues?q=is%3Aissue)
 
 ## Start here: my most important decisions
 
@@ -67,7 +67,7 @@ Full criteria, standards and the seven evaluation questions are in [SPEC.md §5]
 - **Graders:** code for C1–C10 and C12–C15 (`tests/check.js`); **40 simulated students** with hidden per-class underestimation for C13 (baseline = fixed ×1.25); a person-run browser procedure for the real page ([result](results/2026-11-29_browser-check-issue7.md)); a person for C11 (not yet done).
 - **Many runs:** the scheduler is deterministic (no AI at run time), so variety comes from inputs: 4 hand-written weeks and 50 seeded random weeks (312 tasks).
 
-### Results (latest: [after-finish-fix-regression](results/2026-12-05_153044_after-finish-fix-regression.md), commit `b0a35f9`; C1–C12 unchanged since the Nov 29 runs)
+### Results (latest: [final run](results/2026-12-10_204517_final-2026-12-10.md), commit `a06d01f`; C1–C12 unchanged since the Nov 29 runs)
 
 | Criterion | Standard | Planner | Baseline (cramming) | |
 |---|---|---|---|---|
