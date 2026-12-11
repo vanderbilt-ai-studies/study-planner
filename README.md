@@ -53,9 +53,10 @@ cd study-planner && python3 -m http.server 8765 --directory app
 Then open http://localhost:8765. You can also just double-click `app/index.html`.
 
 1. Type a brain dump (one item per line, e.g. `bio lab report due thurs 3h`) → **Sort it into tasks** → fill in any blanks → **add**.
-2. Or use **Add a task**. Optionally open **My schedule & settings** to add classes or a job.
+2. Or use **Add a task**. Pick **What kind?**: an **Assignment** gets an estimate in hours; **Study for a test** gets minutes per day, and the planner gives you that much study time every day until the test. Optionally open **My schedule & settings** to add classes or a job.
 3. Give each task a **class**. In **Today**, press **▶ Start** when you begin, **⏸ Pause** for breaks, **⏹ Stop** when you're done. Check off blocks, or press **✓ Finished** on a task, to fill progress bars and build your streak.
-4. After 3 timed tasks, see **What the planner has learned about you**: each class gets its own buffer, with the reason in plain words.
+4. Forgot to stop the timer? If one session runs over 4 hours, the task shows ⚠️, and finishing it asks for the real time instead of learning from the wrong number.
+5. After 3 timed assignments, see **What the planner has learned about you**: each class gets its own buffer, with the reason in plain words.
 
 Run the tests (macOS): `bash tests/run.sh mylabel` writes a result file to `results/`.
 
@@ -116,7 +117,7 @@ Full criteria, standards and the seven evaluation questions are in [SPEC.md §5]
 7. **Real use Dec 5–10:** 3 timed tasks moved my buffer to ×1.0; found a timer left on for 21 h and a class label that carried over → C17 written first → fixed and browser-checked ([#11](../../issues/11)).
 
 ## Limits and what's unfinished
-- Stretch goals not done: AI brain-dump parsing (S2, deliberately not attempted, see boundary) and Google Calendar sync (S4). Learning from actual time (S3) **is built, tested on 40 simulated students, and used for real on 3 of my tasks** (too few to show it improves my accuracy).
+- Stretch goals not done: AI brain-dump parsing (S2, deliberately not attempted, see boundary) and Google Calendar sync (S4). Learning from actual time (S3) **is built, tested on 40 simulated students, and used for real on 4 of my tasks** (too few to show it improves my accuracy).
 - The timer is per task, not per block. If you forget to stop it, the planner catches it only when you finish the task (it asks for the real time); there is no reminder while it runs.
 - My 3 real tasks were saved before the class-label fix, so one marketing task is labeled "physics" in my own data.
 - Busy times can only be weekly repeats. One-off events aren't supported.
@@ -138,8 +139,8 @@ Everything you type, **including your timer sessions and learned times**, is sav
 No outside code libraries are used. The page is plain HTML and JavaScript.
 
 ## AI use note
-- **Tools:** Claude Code (desktop app) running Claude Opus 5.5, on 2026-11-29 and 2026-12-05.
+- **Tools:** Claude Code (desktop app) running Claude Opus 5.5, on 2026-11-29, 2026-12-05 and 2026-12-10/11. Claude in Chrome was tried once to fix my saved data and could not open a local file; I used a one-line console fix instead (recorded in the real-use result).
 - **What I asked it to do:** draft the README, SPEC and issues from my idea and answers; write the tests, baseline, scheduler, page and brain-dump parser; run tests; drive the page in a browser; and write result files.
-- **What I decided:** the project idea, the target user, the buffer, daily cap and no-AI brain dump ([#1](../../issues/1)); rejecting the passing-but-front-loaded v1 and adding C12 ([#6](../../issues/6)); stopping with C12 failing instead of lowering it; after the consult, choosing the learning feature (S3), replacing the agent's "type the time" idea with a Start/Pause/Stop timer, and choosing to blend learned data with the default ([#9](../../issues/9)).
-- **What I kept or changed:** I kept the generated code after checking it against tests and in the browser. I corrected the brain-dump answer keys' label from "reviewed by me" to "review pending," because I hadn't reviewed them yet (commit `9752e36`).
+- **What I decided:** the project idea, the target user, the buffer, daily cap and no-AI brain dump ([#1](../../issues/1)); rejecting the passing-but-front-loaded v1 and adding C12 ([#6](../../issues/6)); stopping with C12 failing instead of lowering it; after the consult, choosing the learning feature (S3), replacing the agent's "type the time" idea with a Start/Pause/Stop timer, and choosing to blend learned data with the default ([#9](../../issues/9)); after using the app myself, splitting studying from assignments and choosing minutes-per-day with no learning from study time ([#10](../../issues/10)); and fixing the problems my real use exposed ([#11](../../issues/11)).
+- **What I kept or changed:** I kept the generated code after checking it against tests and in the browser. I corrected the brain-dump answer keys' label from "reviewed by me" to "review pending," because I hadn't reviewed them yet (commit `9752e36`). One study-mode test expectation was wrong (impossible under the 4 h cap); it was corrected openly with a comment in the test file, without changing the standard ([#10](../../issues/10)).
 - **Validation record:** [tests/](tests/) and [results/](results/). Each result file names its inputs, the commit tested and the raw output.
