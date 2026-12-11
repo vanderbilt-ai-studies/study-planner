@@ -30,3 +30,11 @@ Learned buffer after these 3: median of last 3 ratios = 0.73. Blended: (3 × 0.7
 ## Not covered
 - Real-use accuracy comparison (needs more timed tasks after the 3rd).
 - C11 (motivation): a 3-day streak is shown, but nothing was measured against a no-app week.
+
+## Update, 2026-12-10 evening: ai lab finished (4th task)
+- The timer had been left on (1279 min), so it was **not** used. Alexa said it took "slightly more" than her 3 h estimate; the agent entered **195 min** for that (her recollection, rounded by the agent, *not* timer-measured). Entered with a one-line console fix because the copy of the page she had open could not edit it.
+- ai lab was the **first real task planned with the learned buffer** (×1.0 → 180 min).
+  - learned plan 180 vs actual 195: off by **8%**
+  - fixed ×1.25 plan would have been 225: off by **15%**
+- n = 1, and the actual is approximate, so this is an encouraging example, **not** evidence that learning is better for me.
+- History now has 4 tasks (ratios 0.70, 1.69, 0.73, 1.08), median 0.91, blended buffer **×1.05** (screenshot shows "×1.05: your last 4 tasks across all classes took about 0.91× your estimate").

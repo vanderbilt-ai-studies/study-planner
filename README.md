@@ -90,13 +90,13 @@ Full criteria, standards and the seven evaluation questions are in [SPEC.md §5]
 | C15 Timer accurate | 100% | 8/8 | — | ✅ |
 | C16 Study mode | 100% | 7/7 study scenarios (13 tasks), 2/2 history cases | — | ✅ |
 | C17 Runaway timer caught *(added from real use)* | 100% + browser check | 6/6, browser ✅ ([result](results/2026-12-10_browser-check-runaway-timer.md)) | — | ✅ |
-| C13 real use (me, Dec 5–10) | reported, not graded (small n) | 3 timed tasks: 0.70×, 1.69×, 0.73× my estimate → buffer ×1.25 → **×1.0**; too few to show better accuracy ([result](results/2026-12-10_real-use-alexa.md)) | fixed ×1.25 was off by 26–79% | 📋 reported |
+| C13 real use (me, Dec 5–10) | reported, not graded (small n) | 3 timed tasks: 0.70×, 1.69×, 0.73× my estimate → buffer ×1.25 → **×1.0**. The next task (ai lab) was planned at 180 min and took about 195 (8% off; fixed ×1.25 would have been 15% off). n = 1 and that time is from memory, so it is not proof ([result](results/2026-12-10_real-use-alexa.md)) | fixed ×1.25 was off by 26–79% on the first 3 | 📋 reported |
 
 ### Verdict
 
 **The core works and beats the way students plan today.** On every week tested, it produces a plan you could actually follow, and it warns instead of hiding work that doesn't fit. Compared with night-before cramming, it spreads big tasks over several days (96% vs 38%), keeps days under 4 hours (54/54 weeks vs 4/54), and starts work early (29% of the way to the deadline vs 94%).
 
-**The learning feature works on simulated students** and in the real page ([browser result](results/2026-12-05_browser-check-learning.md)): it cut estimate error by about a third compared with the fixed 25% buffer and helped 38 of 40 simulated students. Blending with the default protects students whose estimates are already fine. **In my own real use (3 timed tasks), it adjusted as designed:** my buffer went from ×1.25 to ×1.0, because I overestimated two small tasks. That is only 3 tasks from one person, so it shows the feature works, not that it makes my plans more accurate. Real use also caught a problem no simulation would: a timer left running for 21 hours.
+**The learning feature works on simulated students** and in the real page ([browser result](results/2026-12-05_browser-check-learning.md)): it cut estimate error by about a third compared with the fixed 25% buffer and helped 38 of 40 simulated students. Blending with the default protects students whose estimates are already fine. **In my own real use (3 timed tasks), it adjusted as designed:** my buffer went from ×1.25 to ×1.0, because I overestimated two small tasks. On the next task it planned (ai lab), it was 8% off where the fixed buffer would have been 15% off. That is one task, timed from memory, from one person, so it shows the feature works, not that it makes my plans more accurate. Real use also caught a problem no simulation would: a timer left running for 21 hours.
 
 **How I weighed criteria that pull apart:** balancing the load (C12) made work start a bit later (C7 went from 0.09 to 0.29). I chose balance, because a 4-hour, 5-subject day is what makes people abandon a plan. C7 still passes easily.
 
