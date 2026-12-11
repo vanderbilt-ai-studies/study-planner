@@ -1,6 +1,8 @@
 // C9 brain dump cases (issue #2, stretch #5).
 // Answer keys: drafted by the agent (Claude) in the style of student notes.
-// Review by Alexa: PENDING. Review status is recorded in issue #2.
+// Review by Alexa: DONE 2026-12-11. All 17 rows confirmed correct, no changes
+// (incl. "next week" -> no due date, "by monday" -> Monday). Recorded in issue #2.
+// Note: reviewed AFTER the parser was built and scored, so these keys are not held-out.
 //
 // Contract: BrainDump.parse(text, today) -> [{title, dueDay, estimate}]
 //   today = {year, month (1-12), date, dow (0=Sun)}
