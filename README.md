@@ -1,5 +1,7 @@
 # Study Planner That Actually Gets Used
 
+Project Lead: Alexa Blumenthal, alexa.b.blumenthal@vanderbilt.edu
+
 A study planner that tells a student **when** to do each assignment, not just when it is due, **learns how long that student's work really takes, per class**, and makes finishing feel rewarding. AI 1010 final project, solo: Alexa Blumenthal.
 
 **Latest tested version:** tag [`tested-2026-12-10`](../../tree/tested-2026-12-10) (commit `a06d01f`, full run: [result](results/2026-12-10_204517_final-2026-12-10.md), browser: [result](results/2026-12-10_browser-check-runaway-timer.md)) · [SPEC.md](SPEC.md) · [results/](results/) · [tests/](tests/) · [issues](../../issues?q=is%3Aissue)
